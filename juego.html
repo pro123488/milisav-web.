@@ -84,6 +84,7 @@
 'use strict';
 
 // ---------- Canvas ----------
+const store = { get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch (e) {} } };
 const W = 600, H = 800;
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
@@ -160,7 +161,7 @@ let state = 'menu';
 let objs = [], time = 0, clock = 0, speed = 0, dist = 0, coins = 0, nextRow = 0, bldL = 0, bldR = 0, groundOff = 0;
 let shake = 0, deadT = 0, lastStumble = -10, sparks = [];
 const player = { lane: 0, prev: 0, x: 0, y: 0, vy: 0, slide: 0, run: 0 };
-let best = +(localStorage.getItem('milisavRunBest') || 0);
+let best = +(store.get('milisavRunBest') || 0);
 
 const TRAIN_COLORS = [[64, 132, 214], [220, 70, 70], [62, 170, 120], [236, 170, 40], [150, 90, 200]];
 const BLD_COLORS = [[74, 58, 120], [92, 64, 110], [60, 72, 118], [110, 70, 96], [68, 88, 112]];
@@ -236,7 +237,7 @@ function scroll(dz) {
 }
 
 // ---------- Audio ----------
-let AC = null, muted = localStorage.getItem('milisavRunMute') === '1';
+let AC = null, muted = store.get('milisavRunMute') === '1';
 function initAudio() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (AC && AC.state === 'suspended') AC.resume();
@@ -266,7 +267,7 @@ function crash() {
   state = 'dead'; deadT = 0; shake = 0.6; snd('crash');
   const final = Math.floor(dist) + coins * 10;
   const isRec = final > best;
-  if (isRec) { best = final; localStorage.setItem('milisavRunBest', best); }
+  if (isRec) { best = final; store.set('milisavRunBest', best); }
   setTimeout(() => {
     $('finalScore').textContent = final;
     $('finalStats').textContent = `${Math.floor(dist)} m · ${coins} monedas`;
@@ -575,7 +576,7 @@ $('btnStart').onclick = start;
 $('btnRetry').onclick = start;
 $('btnResume').onclick = resume;
 $('btnPause').onclick = () => (state === 'paused' ? resume() : pause());
-$('btnMute').onclick = () => { muted = !muted; localStorage.setItem('milisavRunMute', muted ? '1' : '0'); updateMuteBtn(); initAudio(); };
+$('btnMute').onclick = () => { muted = !muted; store.set('milisavRunMute', muted ? '1' : '0'); updateMuteBtn(); initAudio(); };
 updateMuteBtn();
 $('bestMenu').textContent = best ? `Récord: ${best}` : '';
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
