@@ -46,6 +46,7 @@
   .toast.show{animation:pop 1.4s ease-out}
   @keyframes pop{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.12)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-24px)}}
   @media (prefers-reduced-motion:reduce){.toast.show{animation-duration:2s}}
+  .fitbox{display:flex;flex-direction:column;align-items:center;transform:scale(var(--k,1))}
   button.play:active{transform:translateY(4px);box-shadow:0 2px 0 #a8440f}
 </style>
 </head>
@@ -53,7 +54,7 @@
 <div id="wrap">
   <div id="game">
     <canvas id="c"></canvas>
-    <div class="hud">
+    <div class="hud hidden" id="hud">
       <div class="left">
         <div class="pill" id="score">0</div>
         <div class="pill mult" id="mult">x1</div>
@@ -71,7 +72,7 @@
     </div>
     <div class="toast" id="toast"></div>
 
-    <div class="overlay" id="menu">
+    <div class="overlay" id="menu"><div class="fitbox">
       <h1>MILISAV<br>RUN</h1>
       <div class="sub">¡Corre por las vías, esquiva trenes<br>y recoge todas las monedas!</div>
       <div class="keys">
@@ -84,7 +85,7 @@
       </div>
       <button class="play" id="btnStart">JUGAR</button>
       <div class="sub" id="bestMenu" style="margin-top:16px"></div>
-    </div>
+    </div></div>
 
     <div class="overlay hidden" id="over">
       <h2>¡Choque!</h2>
@@ -119,6 +120,7 @@ function fit() {
   cv.width = Math.round(W * s * dpr);
   cv.height = Math.round(H * s * dpr);
   ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  gameEl.style.setProperty('--k', Math.min(1, (H * s) / 760).toFixed(3));
 }
 addEventListener('resize', fit);
 fit();
@@ -754,7 +756,7 @@ function frame(now) {
 
 // ---------- UI ----------
 const $ = id => document.getElementById(id);
-function show(id) { for (const o of ['menu', 'over', 'paused']) $(o).classList.toggle('hidden', o !== id); }
+function show(id) { for (const o of ['menu', 'over', 'paused']) $(o).classList.toggle('hidden', o !== id); $('hud').classList.toggle('hidden', id === 'menu'); }
 function start() { initAudio(); reset(); hudScore = hudCoins = hudMult = -1; for (const k in pwEls) { pwEls[k].on = false; pwEls[k].el.classList.add('hidden'); } state = 'play'; show(null); }
 function pause() { if (state === 'play') { state = 'paused'; show('paused'); } }
 function resume() { if (state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
