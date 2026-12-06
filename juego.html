@@ -47,6 +47,29 @@
   @keyframes pop{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.12)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-24px)}}
   @media (prefers-reduced-motion:reduce){.toast.show{animation-duration:2s}}
   .fitbox{display:flex;flex-direction:column;align-items:center;transform:scale(var(--k,1))}
+  button.alt{font:inherit;font-weight:800;font-size:17px;padding:11px 30px;margin-top:12px;border:0;border-radius:999px;
+    background:#3b2a6b;color:#ffd27a;cursor:pointer;box-shadow:0 5px 0 #21173f}
+  button.alt:active{transform:translateY(3px);box-shadow:0 2px 0 #21173f}
+  #shop{justify-content:flex-start;padding:14px 12px 12px;background:rgba(18,12,36,.92)}
+  .shophead{width:100%;max-width:460px;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .shophead h2{margin:0;font-size:30px}
+  .shoplist{width:100%;max-width:460px;flex:1;overflow-y:auto;touch-action:pan-y;text-align:left;padding-right:4px}
+  .shoplist h3{margin:16px 2px 8px;font-size:15px;color:#ffd27a;font-weight:800}
+  .item{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .sw{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:20px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+  .info{flex:1;min-width:0}
+  .info b{display:block;font-size:16px}
+  .info small{display:block;opacity:.75;font-size:13px;margin-top:2px}
+  .pips{display:flex;gap:3px;margin-top:5px}
+  .pips i{width:16px;height:6px;border-radius:3px;background:rgba(255,255,255,.2)}
+  .pips i.on{background:#ffd23f}
+  .item button{flex:none;font:inherit;font-weight:800;font-size:15px;min-width:92px;min-height:40px;border:0;border-radius:999px;
+    background:#ff7a2f;color:#fff;cursor:pointer;padding:0 12px}
+  .item button.own{background:#3b2a6b;color:#ffd27a}
+  .item button.on{background:#22b268}
+  .item button:disabled{background:#4a4458;color:rgba(255,255,255,.55);cursor:default}
+  .bankline{margin-top:10px;font-size:16px;opacity:.9}
   button.play:active{transform:translateY(4px);box-shadow:0 2px 0 #a8440f}
 </style>
 </head>
@@ -58,6 +81,7 @@
       <div class="left">
         <div class="pill" id="score">0</div>
         <div class="pill mult" id="mult">x1</div>
+        <div class="pill mult hidden" id="shieldPill" style="background:#2f8fff">Escudos: <span id="shieldN">0</span></div>
       </div>
       <div class="icons">
         <button class="icon" id="btnMute" aria-label="Sonido">🔊</button>
@@ -84,7 +108,8 @@
         <b>Poderes</b><span><span style="color:#ff6b6f">Imán</span> · <span style="color:#4be08f">Súper salto</span> · <span style="color:#b48cff">x2</span></span>
       </div>
       <button class="play" id="btnStart">JUGAR</button>
-      <div class="sub" id="bestMenu" style="margin-top:16px"></div>
+      <button class="alt" id="btnShop">TIENDA</button>
+      <div class="sub" id="bestMenu" style="margin-top:14px"></div>
     </div></div>
 
     <div class="overlay hidden" id="over">
@@ -93,6 +118,17 @@
       <div class="stats" id="finalStats"></div>
       <div class="rec" id="recordMsg"></div>
       <button class="play" id="btnRetry">OTRA VEZ</button>
+      <button class="alt" id="btnShop2">TIENDA</button>
+      <div class="bankline" id="bankOver"></div>
+    </div>
+
+    <div class="overlay hidden" id="shop">
+      <div class="shophead">
+        <h2>Tienda</h2>
+        <div class="pill"><span class="coin"></span><span id="bankShop">0</span></div>
+      </div>
+      <div class="shoplist" id="shopList"></div>
+      <button class="play" id="btnShopBack" style="margin-top:10px">VOLVER</button>
     </div>
 
     <div class="overlay hidden" id="paused">
@@ -196,10 +232,33 @@ for (let x = -120; x < W + 120;) {
 // ---------- State ----------
 let state = 'menu';
 let objs = [], time = 0, clock = 0, speed = 0, dist = 0, coins = 0, nextRow = 0, bldL = 0, bldR = 0, groundOff = 0;
-let shake = 0, deadT = 0, lastStumble = -10, sparks = [], score = 0, lastPow = 0, baseMult = 1;
+let invuln = 0, shake = 0, deadT = 0, lastStumble = -10, sparks = [], score = 0, lastPow = 0, baseMult = 1;
 const pw = { magnet: 0, jump: 0, x2: 0 };
 const player = { lane: 0, prev: 0, x: 0, y: 0, vy: 0, slide: 0, run: 0, ground: 0, onGround: true };
 let best = +(store.get('milisavRunBest') || 0);
+
+// ---------- Save data (coins, purchases) ----------
+const SKINS = [
+  { id: 'clasico', name: 'Clásico',  price: 0,    hood: '#ff7a2f', hoodD: '#c4521a', jeans: '#2f3e6e', letter: '#fff' },
+  { id: 'oceano',  name: 'Océano',   price: 150,  hood: '#2f8fff', hoodD: '#1d5fb3', jeans: '#26304f', letter: '#fff' },
+  { id: 'bosque',  name: 'Bosque',   price: 300,  hood: '#2fbf71', hoodD: '#1f8a50', jeans: '#3b2f25', letter: '#fff' },
+  { id: 'chicle',  name: 'Chicle',   price: 500,  hood: '#ff5fa2', hoodD: '#c43c78', jeans: '#3a2d5c', letter: '#fff' },
+  { id: 'noche',   name: 'Noche',    price: 1000, hood: '#2a2a35', hoodD: '#15151c', jeans: '#15151c', letter: '#ffd23f' },
+  { id: 'oro',     name: 'Oro puro', price: 2500, hood: '#ffcf3f', hoodD: '#c99a12', jeans: '#5a3d0c', letter: '#7a4a00' },
+];
+const UPGRADES = [
+  { id: 'magnet', name: 'Imán',        color: '#e5484d' },
+  { id: 'jump',   name: 'Súper salto', color: '#22b268' },
+  { id: 'x2',     name: 'Puntos x2',   color: '#8e5cf7' },
+];
+const UP_PRICES = [100, 250, 500, 1000, 2000];
+const SHIELD_PRICE = 200, SHIELD_MAX = 5;
+const save = { bank: 0, skins: ['clasico'], skin: 'clasico', lvl: { magnet: 0, jump: 0, x2: 0 }, shields: 0 };
+try { const d = JSON.parse(store.get('milisavRunSave') || '{}'); if (d && typeof d === 'object') Object.assign(save, d, { lvl: Object.assign(save.lvl, d.lvl || {}) }); } catch (e) {}
+if (!Array.isArray(save.skins)) save.skins = ['clasico'];
+function persist() { store.set('milisavRunSave', JSON.stringify(save)); }
+const skin = () => SKINS.find(k => k.id === save.skin) || SKINS[0];
+const powTime = k => 10 + 2 * (save.lvl[k] || 0);
 
 const TRAIN_COLORS = [[64, 132, 214], [220, 70, 70], [62, 170, 120], [236, 170, 40], [150, 90, 200]];
 const BLD_COLORS = [[74, 58, 120], [92, 64, 110], [60, 72, 118], [110, 70, 96], [68, 88, 112]];
@@ -224,7 +283,7 @@ function initScenery() {
 function reset() {
   objs = objs.filter(o => o.type === 'bld');
   time = 0; dist = 0; coins = 0; speed = 14; nextRow = 45; shake = 0; deadT = 0; lastStumble = -10; sparks = [];
-  score = 0; lastPow = -20; baseMult = 1; pw.magnet = pw.jump = pw.x2 = 0; camH = CAM_H;
+  score = 0; invuln = 0; lastPow = -20; baseMult = 1; pw.magnet = pw.jump = pw.x2 = 0; camH = CAM_H;
   Object.assign(player, { lane: 0, prev: 0, x: 0, y: 0, vy: 0, slide: 0, run: 0, ground: 0, onGround: true });
 }
 
@@ -321,15 +380,25 @@ function snd(type) {
 
 // ---------- Update ----------
 function crash() {
+  if (save.shields > 0) {
+    save.shields--; persist(); updateShieldPill();
+    invuln = 2; shake = 0.35; snd('power');
+    // Clear what is right in front so the player can recover.
+    objs = objs.filter(o => !((o.type === 'train' || o.type === 'ramp' || o.type === 'low' || o.type === 'high') && o.z < 18 && o.z + (o.len || 0) > -2));
+    toast(save.shields ? '¡Escudo! Te quedan ' + save.shields : '¡Escudo usado!');
+    return;
+  }
   state = 'dead'; deadT = 0; shake = 0.6; snd('crash');
   try { if (navigator.vibrate) navigator.vibrate(180); } catch (e) {}
   const final = Math.floor(score);
   const isRec = final > best;
   if (isRec) { best = final; store.set('milisavRunBest', best); }
+  save.bank += coins; persist();
   setTimeout(() => {
     $('finalScore').textContent = final;
     $('finalStats').textContent = `${Math.floor(dist)} m · ${coins} monedas`;
     $('recordMsg').textContent = isRec ? '¡Nuevo récord! 🏆' : `Récord: ${best}`;
+    $('bankOver').textContent = `+${coins} monedas · Total: ${save.bank}`;
     show('over');
   }, 900);
 }
@@ -369,6 +438,7 @@ function update(dt) {
   while (nextRow < FAR) nextRow += spawnRow(nextRow);
 
   for (const k in pw) if (pw[k] > 0) pw[k] = Math.max(0, pw[k] - dt);
+  if (invuln > 0) invuln -= dt;
   const bm = Math.min(5, 1 + Math.floor(time / 30));
   if (bm !== baseMult) { baseMult = bm; toast('¡Multiplicador x' + bm + '!'); }
   const mult = baseMult * (pw.x2 > 0 ? 2 : 1);
@@ -392,7 +462,7 @@ function update(dt) {
     if (o.type === 'bld') continue;
     if (o.type === 'pow') {
       if (Math.abs(o.x - p.x) < 0.9 && Math.abs(o.z) < 0.8 && o.y > p.y - 0.6 && o.y < p.y + ph + 0.6) {
-        o.dead = true; pw[o.kind] = POW_TIME; snd('power'); toast(POW_NAMES[o.kind]);
+        o.dead = true; pw[o.kind] = powTime(o.kind); snd('power'); toast(POW_NAMES[o.kind]);
       }
       continue;
     }
@@ -407,7 +477,7 @@ function update(dt) {
       }
       continue;
     }
-    if (Math.abs(o.x - p.x) > LANE_W * 0.62) continue;
+    if (invuln > 0 || Math.abs(o.x - p.x) > LANE_W * 0.62) continue;
     if (o.z > 0.3 || o.z + o.len < -0.3) continue;
     if (o.type === 'low' && p.y < 0.95) return crash();
     if (o.type === 'high' && p.y < 2.4 && p.y + ph > 1.15) return crash();
@@ -429,7 +499,7 @@ function update(dt) {
   for (const k in pw) {
     const on = pw[k] > 0;
     if (on !== pwEls[k].on) { pwEls[k].on = on; pwEls[k].el.classList.toggle('hidden', !on); }
-    if (on) pwEls[k].bar.style.width = (pw[k] / POW_TIME * 100).toFixed(1) + '%';
+    if (on) pwEls[k].bar.style.width = (pw[k] / powTime(k) * 100).toFixed(1) + '%';
   }
   if (coins !== hudCoins) { hudCoins = coins; coinsEl.textContent = coins; }
 }
@@ -632,13 +702,13 @@ function drawCoin(o) {
   ctx.beginPath(); ctx.ellipse(p.x - r * sq * 0.3, p.y - r * 0.3, r * sq * 0.2, r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
 }
 
-const HOOD = '#ff7a2f', HOOD_D = '#c4521a', JEANS = '#2f3e6e', SKIN = '#f1c09a', HAIR = '#3a2418';
+const SKIN = '#f1c09a', HAIR = '#3a2418';
 function limb(x1, y1, x2, y2, w, c) {
   ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
 }
 function drawPlayer() {
-  const p = player;
+  const p = player, sk = skin(), HOOD = sk.hood, HOOD_D = sk.hoodD, JEANS = sk.jeans;
   const g = P(p.x, p.ground, 0), u = g.s;
   const k = 1 / (1 + (p.y - p.ground) * 0.4);
   ctx.fillStyle = 'rgba(0,0,0,.35)';
@@ -646,6 +716,10 @@ function drawPlayer() {
 
   const b = P(p.x, p.y, 0);
   let bx = b.x, by = b.y;
+  if (invuln > 0 && state === 'play') {
+    ctx.fillStyle = 'rgba(80,160,255,' + (0.25 + 0.15 * Math.sin(clock * 20)) + ')';
+    ctx.beginPath(); ctx.ellipse(bx, by - 0.9 * u, 0.8 * u, 1.1 * u, 0, 0, Math.PI * 2); ctx.fill();
+  }
   if (pw.magnet > 0 || pw.jump > 0) {
     ctx.strokeStyle = pw.magnet > 0 ? 'rgba(255,107,111,.55)' : 'rgba(75,224,143,.55)';
     ctx.lineWidth = 0.06 * u;
@@ -687,7 +761,7 @@ function drawPlayer() {
   // torso
   ctx.fillStyle = HOOD; rrect(-0.3 * u, -1.5 * u, 0.6 * u, 0.78 * u, 0.12 * u); ctx.fill();
   ctx.fillStyle = HOOD_D; ctx.fillRect(-0.3 * u, -0.82 * u, 0.6 * u, 0.1 * u);
-  ctx.fillStyle = '#fff'; ctx.font = `900 ${0.3 * u}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = sk.letter; ctx.font = `900 ${0.3 * u}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('M', 0, -1.13 * u);
   // hood + head
   ctx.fillStyle = HOOD_D; ctx.beginPath(); ctx.arc(0, -1.5 * u, 0.24 * u, 0, Math.PI * 2); ctx.fill();
@@ -756,8 +830,67 @@ function frame(now) {
 
 // ---------- UI ----------
 const $ = id => document.getElementById(id);
-function show(id) { for (const o of ['menu', 'over', 'paused']) $(o).classList.toggle('hidden', o !== id); $('hud').classList.toggle('hidden', id === 'menu'); }
-function start() { initAudio(); reset(); hudScore = hudCoins = hudMult = -1; for (const k in pwEls) { pwEls[k].on = false; pwEls[k].el.classList.add('hidden'); } state = 'play'; show(null); }
+function show(id) { for (const o of ['menu', 'over', 'paused', 'shop']) $(o).classList.toggle('hidden', o !== id); $('hud').classList.toggle('hidden', id === 'menu' || id === 'shop'); }
+function updateShieldPill() { $('shieldN').textContent = save.shields; $('shieldPill').classList.toggle('hidden', !save.shields); }
+function updateMenuInfo() {
+  const parts = [];
+  if (best) parts.push(`Récord: ${best}`);
+  parts.push(`Monedas: ${save.bank}`);
+  $('bestMenu').textContent = parts.join(' · ');
+}
+let shopFrom = null;
+function openShop() { if (state !== 'menu' && state !== 'dead') return; shopFrom = state === 'menu' ? 'menu' : 'over'; renderShop(); show('shop'); }
+function closeShop() { updateMenuInfo(); $('bankOver').textContent = `Total: ${save.bank} monedas`; show(shopFrom); shopFrom = null; }
+function renderShop() {
+  $('bankShop').textContent = save.bank;
+  let h = '<h3>Personajes</h3>';
+  for (const k of SKINS) {
+    const own = save.skins.includes(k.id), on = save.skin === k.id;
+    const label = on ? 'En uso' : own ? 'Usar' : k.price + ' 🪙';
+    h += `<div class="item"><span class="sw" style="background:${k.hood};color:${k.letter}">M</span>
+      <div class="info"><b>${k.name}</b><small>${on ? 'Lo llevas puesto' : own ? 'Ya es tuyo' : 'Sudadera ' + k.name.toLowerCase()}</small></div>
+      <button data-a="skin" data-id="${k.id}" class="${on ? 'on' : own ? 'own' : ''}" ${!own && save.bank < k.price ? 'disabled' : ''}>${label}</button></div>`;
+  }
+  h += '<h3>Mejoras de poderes</h3>';
+  for (const u of UPGRADES) {
+    const l = save.lvl[u.id] || 0, max = l >= UP_PRICES.length, price = UP_PRICES[l];
+    let pips = ''; for (let i = 0; i < UP_PRICES.length; i++) pips += `<i class="${i < l ? 'on' : ''}"></i>`;
+    h += `<div class="item"><span class="sw" style="background:${u.color};color:#fff;font-size:15px">${10 + 2 * l}s</span>
+      <div class="info"><b>${u.name}</b><small>${max ? 'Nivel máximo' : `Dura ${10 + 2 * l} s → ${12 + 2 * l} s`}</small><div class="pips">${pips}</div></div>
+      <button data-a="up" data-id="${u.id}" ${max || save.bank < price ? 'disabled' : ''}>${max ? 'Máx.' : price + ' 🪙'}</button></div>`;
+  }
+  h += '<h3>Objetos</h3>';
+  const full = save.shields >= SHIELD_MAX;
+  h += `<div class="item"><span class="sw" style="background:#2f8fff;color:#fff;font-size:16px">${save.shields}</span>
+    <div class="info"><b>Escudo</b><small>Te salva de un choque. Tienes ${save.shields} de ${SHIELD_MAX}.</small></div>
+    <button data-a="shield" ${full || save.bank < SHIELD_PRICE ? 'disabled' : ''}>${full ? 'Lleno' : SHIELD_PRICE + ' 🪙'}</button></div>`;
+  $('shopList').innerHTML = h;
+}
+$('shopList').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  initAudio();
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === 'skin') {
+    const k = SKINS.find(x => x.id === id);
+    if (!save.skins.includes(id)) { if (save.bank < k.price) return; save.bank -= k.price; save.skins.push(id); snd('power'); }
+    else snd('swish');
+    save.skin = id;
+  } else if (a === 'up') {
+    const l = save.lvl[id] || 0, price = UP_PRICES[l];
+    if (price === undefined || save.bank < price) return;
+    save.bank -= price; save.lvl[id] = l + 1; snd('power');
+  } else if (a === 'shield') {
+    if (save.shields >= SHIELD_MAX || save.bank < SHIELD_PRICE) return;
+    save.bank -= SHIELD_PRICE; save.shields++; snd('coin');
+  }
+  persist(); renderShop();
+});
+$('btnShop').onclick = openShop;
+$('btnShop2').onclick = openShop;
+$('btnShopBack').onclick = closeShop;
+
+function start() { initAudio(); updateShieldPill(); reset(); hudScore = hudCoins = hudMult = -1; for (const k in pwEls) { pwEls[k].on = false; pwEls[k].el.classList.add('hidden'); } state = 'play'; show(null); }
 function pause() { if (state === 'play') { state = 'paused'; show('paused'); } }
 function resume() { if (state === 'paused') { state = 'play'; show(null); last = performance.now(); } }
 function updateMuteBtn() { $('btnMute').textContent = muted ? '🔇' : '🔊'; }
@@ -767,7 +900,7 @@ $('btnResume').onclick = resume;
 $('btnPause').onclick = () => (state === 'paused' ? resume() : pause());
 $('btnMute').onclick = () => { muted = !muted; store.set('milisavRunMute', muted ? '1' : '0'); updateMuteBtn(); initAudio(); };
 updateMuteBtn();
-$('bestMenu').textContent = best ? `Récord: ${best}` : '';
+updateMenuInfo();
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 function act(a) {
@@ -783,6 +916,7 @@ addEventListener('keydown', e => {
   const k = e.key;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
   if (e.repeat) return;
+  if (shopFrom) { if (k === 'Escape') closeShop(); return; }
   if ((k === ' ' || k === 'Enter') && (state === 'menu' || (state === 'dead' && !$('over').classList.contains('hidden')))) return start();
   if (k === 'p' || k === 'P' || k === 'Escape') return state === 'paused' ? resume() : pause();
   if (k === 'm' || k === 'M') return $('btnMute').onclick();
