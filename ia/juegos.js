@@ -64,14 +64,15 @@ const PLURAL = { pez: "peces", rey: "reyes", llave: "llaves", dragon: "dragones"
 export const plural = k => PLURAL[k] || (/[aeiouáéí]$/.test(nombreDe(k)) ? nombreDe(k) + "s" : nombreDe(k) + "es");
 const may = t => t[0].toUpperCase() + t.slice(1);
 const nombreHeroe = s => (s.heroe.propio ? s.heroe.propio.nombre.split(/ con /)[0].split(" ").slice(0, 3).join(" ") : may(nombreDe(s.heroe.modelo)));
+const masculino = k => /^(corazon|cristal|hongo|cofre|hoodie|tenis)$/.test(k);
 function tituloPara(s) {
   const h = nombreHeroe(s), m = MUNDOS[s.mundo].nombre, r = azar(s.semilla * 7 + 3), de = m.startsWith("el ") ? "del " + m.slice(3) : "de " + m;
-  const T = { explorar: [`${h} y el secreto ${de}`, `La búsqueda ${de}`, `${h}: ${may(plural(s.premio.modelo))} perdidas`], plataformas: [`${h} salta en ${m}`, `Saltos ${de}`, `La cima ${de}`], corredor: [`${h} sin freno`, `Fuga ${de}`, `Corre, ${h}`], arena: [`${h} contra todos`, `Noche de ${plural(s.enemigo.modelo)}`, `Última defensa ${de}`], nave: [`Alas ${de}`, `${h}: cielo en llamas`, `Escuadrón ${de}`], carrera: [`Gran Premio ${de}`, `Pista ${de}`, `Turbo en ${m}`] }[s.tipo];
+  const T = { explorar: [`${h} y el secreto ${de}`, `La búsqueda ${de}`, `${h}: ${may(plural(s.premio.modelo))} perdid${masculino(s.premio.modelo) ? "os" : "as"}`], plataformas: [`${h} salta en ${m}`, `Saltos ${de}`, `La cima ${de}`], corredor: [`${h} sin freno`, `Fuga ${de}`, `Corre, ${h}`], arena: [`${h} contra todos`, `Noche de ${plural(s.enemigo.modelo)}`, `Última defensa ${de}`], nave: [`Alas ${de}`, `${h}: cielo en llamas`, `Escuadrón ${de}`], carrera: [`Gran Premio ${de}`, `Pista ${de}`, `Turbo en ${m}`] }[s.tipo];
   return T[Math.floor(r() * T.length)].slice(0, 40);
 }
 function historiaPara(s) {
-  const m = MUNDOS[s.mundo].nombre, e = plural(s.enemigo.modelo), p = plural(s.premio.modelo);
-  return { explorar: `Las ${p} se perdieron en ${m}. Encuéntralas antes que los ${e}.`, plataformas: `El camino en ${m} está en el aire. Un salto a la vez.`, corredor: `No hay frenos y ${m} está lleno de trampas.`, arena: `Los ${e} rodearon ${m}. Aguanta todas las oleadas.`, nave: `Los ${e} cruzan ${m}. Que no pase ninguno.`, carrera: `Todos quieren ganar en ${m}. Solo uno llega primero.` }[s.tipo].replace(/\bLas (corazones|cristales|cofres|tenis|hoodies|hongos)\b/, "Los $1");
+  const m = MUNDOS[s.mundo].nombre, e = plural(s.enemigo.modelo), p = plural(s.premio.modelo), los = /^(arana|bomba|nave|tortuga|vaca|moto)$/.test(s.enemigo.modelo) ? "las" : "los";
+  return { explorar: `${masculino(s.premio.modelo) ? "Los" : "Las"} ${p} se perdieron en ${m}. Encuéntral${masculino(s.premio.modelo) ? "os" : "as"} antes que ${los} ${e}.`, plataformas: `El camino en ${m} está en el aire. Un salto a la vez.`, corredor: `No hay frenos y ${m} está llen${m.startsWith("la ") ? "a" : "o"} de trampas.`, arena: `${may(los)} ${e} rodearon ${m}. Aguanta todas las oleadas.`, nave: `${may(los)} ${e} cruzan ${m}. Que no pase ninguno.`, carrera: `Todos quieren ganar en ${m}. Solo uno llega primero.` }[s.tipo];
 }
 export function objetivo(s) {
   const p = plural(s.premio.modelo), jefe = s.jefe ? " y vence al jefe" : "";
