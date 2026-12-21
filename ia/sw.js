@@ -1,7 +1,7 @@
 // Guarda la página en el equipo para que abra sin internet.
 // Los modelos de IA los guarda aparte la propia librería (WebLLM), en el almacenamiento del navegador.
-const CACHE = "ia-v3";
-const SHELL = ["./", "./index.html", "./worker.js", "./media.js", "./imagen.js", "./lib/web-llm.js", "./fonts/hanken-latin.woff2", "./fonts/hanken-latin-ext.woff2", "./icon.svg", "./icon-192.png", "./manifest.webmanifest"];
+const CACHE = "ia-v4";
+const SHELL = ["./", "./index.html", "./worker.js", "./media.js", "./imagen.js", "./crear.js", "./taller.js", "./juegos.js", "./modelos3d.js", "./motor3d.js", "./lib/web-llm.js", "./fonts/hanken-latin.woff2", "./fonts/hanken-latin-ext.woff2", "./icon.svg", "./icon-192.png", "./manifest.webmanifest"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));

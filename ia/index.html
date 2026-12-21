@@ -195,6 +195,10 @@ dialog::backdrop{background:#020b16cc}
 .modes button[aria-pressed=true]{background:var(--sky);color:#06223a}
 #fmt{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:0 10px;min-height:38px;font-size:14px;color:var(--mute)}
 .tools{flex-wrap:wrap}
+.modes{max-width:100%;overflow-x:auto;scrollbar-width:none}.modes button{flex:none}
+.ya{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0}
+.ya button{min-height:48px;border-radius:12px;border:1px solid var(--sky);background:none;color:var(--sky);font-weight:700;padding:0 18px}
+.ya button.si{background:var(--sky);color:#06223a}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;max-width:700px}
 .shots figure{margin:0;position:relative}
 .shots img{width:100%;aspect-ratio:1;border-radius:14px;display:block;background:var(--bg2);object-fit:cover}
@@ -259,7 +263,7 @@ dialog::backdrop{background:#020b16cc}
         <div id="chips"></div>
         <textarea id="input" rows="1" placeholder="Escribe tu mensaje…" aria-label="Mensaje"></textarea>
         <div class="tools">
-          <div class="modes" role="group" aria-label="Qué quieres hacer"><button type="button" data-mode="chat" aria-pressed="true">Chat</button><button type="button" data-mode="image" aria-pressed="false">Imagen</button><button type="button" data-mode="video" aria-pressed="false">Video</button></div>
+          <div class="modes" role="group" aria-label="Qué quieres hacer"><button type="button" data-mode="chat" aria-pressed="true">Chat</button><button type="button" data-mode="image" aria-pressed="false">Imagen</button><button type="button" data-mode="video" aria-pressed="false">Video</button><button type="button" data-mode="game" aria-pressed="false">Juego</button><button type="button" data-mode="model3d" aria-pressed="false">3D</button></div>
           <button class="icon" type="button" id="attach" aria-label="Adjuntar archivo de texto" title="Adjuntar archivo de texto (.txt, .md, .csv, código…)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button>
           <input type="file" id="file" multiple hidden accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.cs,.go,.rs,.rb,.php,.swift,.kt,.sql,.sh,.yml,.yaml,.toml,.ini,.log,.srt,.vtt,.tex,text/*">
           <button id="think" type="button" aria-pressed="false" title="La IA razona paso a paso antes de responder: más lenta, pero mejor en problemas difíciles"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Pensar a fondo</button>
@@ -337,6 +341,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const gb = n => (n < 1 ? Math.round(n * 1000) + " MB" : n.toLocaleString("es", { maximumFractionDigits: 1 }) + " GB");
 
+// Juegos y modelos 3D. Si algo impidiera cargarlos, el resto de la app sigue funcionando.
+const CR = await import("./crear.js").catch(e => (console.error(e), null));
+if (CR) document.head.append(Object.assign(document.createElement("style"), { textContent: CR.CSS }));
+else for (const b of document.querySelectorAll('[data-mode="game"],[data-mode="model3d"]')) b.remove();
+const esMedia = m => m === "image" || m === "video", esTaller = m => !!CR && (m === "game" || m === "model3d");
+
 /* ---------- Modelos disponibles (Qwen3.5, licencia Apache 2.0) ---------- */
 const MODELS = [
   { key: "ligera", name: "Ligera", base: "Qwen3.5-0.8B", size: "0,8 B", gb: 0.42, vram: 1.7, good: "Para teléfonos y equipos sencillos. Rápida, pero comete más errores." },
@@ -348,6 +358,8 @@ const CTX = 8192;          // memoria de la conversación (tokens)
 const CH = 3;              // caracteres por token, aproximado
 
 const SUGS = [
+  ["Hazme un juego", "de un gato que salta en la nieve, para jugarlo aquí", "Hazme un juego de un gato que salta en la nieve"],
+  ["Haz un modelo 3D", "de un robot con sombrero, y lo descargas", "Haz un modelo 3D de un robot azul con sombrero negro"],
   ["Escribe un correo", "para pedir una cita con un cliente, en tono amable y profesional", "Escribe un correo amable y profesional para pedir una cita con un cliente la próxima semana."],
   ["Explícame algo difícil", "como si tuviera 12 años: ¿cómo funciona la inflación?", "Explícame cómo funciona la inflación como si tuviera 12 años, con un ejemplo."],
   ["Hazme un plan", "de 4 semanas para empezar a hacer ejercicio en casa", "Hazme un plan de 4 semanas para empezar a hacer ejercicio en casa, sin equipos, 30 minutos al día. Ponlo en una tabla."],
@@ -366,7 +378,7 @@ const S = {
   ready: null, loading: null, busy: false, cached: {}, pending: [],
   mode: "chat", img: { ready: false, loading: null, engine: null, cached: false },
 };
-S.mode = ["chat", "image", "video"].includes(S.set.mode) ? S.set.mode : "chat";
+S.mode = ["chat", "image", "video", ...(CR ? ["game", "model3d"] : [])].includes(S.set.mode) ? S.set.mode : "chat";
 S.cur = S.chats[0]?.id ?? null;
 const saveSet = () => { try { localStorage.setItem("ia.settings.v1", JSON.stringify(S.set)) } catch {} };
 function saveChats() {
@@ -389,6 +401,14 @@ function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("o
 /* ---------- Equipo: ¿puede usar la tarjeta gráfica? ---------- */
 const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+// Los gráficos integrados usan la memoria del computador: se nota por el nombre de la tarjeta.
+const integrada = (() => {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl"), x = gl?.getExtension("WEBGL_debug_renderer_info"), n = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : "");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return /Radeon(\(TM\))?( RX)?( Vega \d+| \d+M)? Graphics|Intel.*(UHD|HD Graphics|Iris|Intel\(R\) Graphics)/i.test(n) && !/\bRX \d|\bArc\b/i.test(n);
+  } catch { return false }
+})();
 async function detect() {
   if (!("gpu" in navigator)) return { ok: false };
   try {
@@ -402,7 +422,7 @@ function recommend() {
   const g = S.gpu, mem = navigator.deviceMemory || 8;
   if (!g?.ok || g.fallback || ios) return "ligera";
   if (mobile) return mem >= 8 ? "rapida" : "ligera";
-  return mem <= 4 ? "rapida" : "potente";
+  return mem <= 4 || integrada ? "rapida" : "potente";
 }
 
 /* ---------- Texto con formato (Markdown), siempre escapado ---------- */
@@ -486,16 +506,18 @@ function deviceHTML() {
   const g = S.gpu;
   if (!g) return `<div class="device">Revisando tu equipo…</div>`;
   if (!g.ok) return `<div class="device bad"><b>Este navegador no puede usar la tarjeta gráfica (WebGPU), que la IA necesita.</b><br>Ábrela en Chrome o Edge actualizados en un computador o en Android, o en Safari 26 o posterior en iPhone, iPad o Mac.${isSecureContext ? "" : " La página también debe abrirse con https:// (por ejemplo, desde GitHub Pages)."}</div>`;
-  return `<div class="device">Este equipo puede usar la IA. ${g.name ? `Tarjeta gráfica: <b>${esc(g.name)}</b>.` : ""} ${g.fallback ? "Parece un modo de respaldo lento: usa el modelo Ligera." : ""}</div>`;
+  return `<div class="device">Este equipo puede usar la IA. ${g.name ? `Tarjeta gráfica: <b>${esc(g.name)}</b>.` : ""} ${g.fallback ? "Parece un modo de respaldo lento: usa el modelo Ligera." : integrada ? "Usa la memoria del computador: antes de cargar un modelo, cierra lo que no necesites." : ""}</div>`;
 }
 function welcomeHTML() {
   return `<div class="wrap"><div class="hero">
     <h1>Tu propia IA, <b>funcionando en tu equipo.</b></h1>
     <p>Sin cuentas, sin claves y sin pagar suscripciones. La inteligencia corre en la tarjeta gráfica de este dispositivo: tus conversaciones nunca salen de aquí y, una vez descargada, sirve hasta sin internet.</p>
+    ${CR ? '<div class="ya"><button type="button" class="si" data-mode="game">Hacer un juego ahora</button><button type="button" data-mode="model3d">Hacer un modelo 3D</button></div><p style="margin:12px 0 22px">Los juegos y el 3D funcionan sin descargar nada. Para conversar, elige un modelo:</p>' : ""}
     ${cardsHTML()}
     ${deviceHTML()}
   </div>
   <div class="strip">
+    <div><h4>Hace juegos y modelos 3D</h4><p>Con su propio motor: ves cómo los construye, los juegas aquí y los descargas.</p></div>
     <div><h4>Crea imágenes y videos</h4><p>Toca «Imagen» o «Video» junto a la caja de texto. También se hacen en este equipo.</p></div>
     <div><h4>Se descarga una sola vez</h4><p>Eliges un modelo y queda guardado en el navegador. Las siguientes veces abre en segundos.</p></div>
     <div><h4>Funciona sin internet</h4><p>Después de la primera descarga puedes usarla en modo avión. Instálala como app desde el menú.</p></div>
@@ -575,7 +597,9 @@ function thinkHTML(m, live) {
   if (!m.think) return "";
   return `<details class="think"${live ? " open" : ""}><summary>${live ? "Pensando…" : "Ver cómo lo pensó"}</summary><div>${esc(m.think)}</div></details>`;
 }
+const notas = m => `${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}`;
 function aiHTML(m, i, live) {
+  if (taller?.es(m.kind)) return `${m.title && !live ? `<p class="vt">${esc(m.title)}</p>` : ""}${taller.html(m, i, live)}${notas(m)}${live ? "" : taller.acts(m, i)}`;
   if (m.kind) return `${mediaHTML(m, i, live)}${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${live ? "" : mediaActs(m, i)}`;
   const body = m.content ? md(m.content) : (live && !m.think ? '<span class="dots"><i></i><i></i><i></i></span>' : "");
   const last = i === chat().messages.length - 1;
@@ -596,9 +620,10 @@ function msgsHTML(c) {
 function paintLog() {
   const c = chat(), log = $("#log");
   if (c && c.messages.length) log.innerHTML = msgsHTML(c);
+  else if (taller?.es(S.mode)) log.innerHTML = taller.saludo(S.mode);
   else if (S.mode !== "chat") log.innerHTML = mediaGreetHTML();
   else log.innerHTML = S.ready ? greetHTML() : welcomeHTML();
-  mountMedia();
+  mountMedia(); taller?.montar();
 }
 function paintSide() {
   const list = [...S.chats].sort((a, b) => b.updated - a.updated);
@@ -610,7 +635,7 @@ function paintTop() {
   $("#modelName").textContent = S.loading ? model(S.loading.key).name : m ? m.name : "Elegir modelo";
   const IL = S.img.loading;
   $("#dot").className = "dot" + (S.loading || IL || S.busy ? " busy" : m ? " ok" : "");
-  $("#status").textContent = S.loading ? S.loading.text : IL ? IL.text : S.busy ? (S.busyKind ? "Creando…" : "Escribiendo…") : m ? "Lista · funciona en este equipo" : S.gpu && !S.gpu.ok ? "Este navegador no es compatible" : "";
+  $("#status").textContent = S.loading ? S.loading.text : IL ? IL.text : S.busy ? (S.busyKind ? "Creando…" : "Escribiendo…") : S.dormido ? "En reposo: memoria liberada. Se despierta al escribir" : m ? "Lista · funciona en este equipo" : S.gpu && !S.gpu.ok && !esTaller(S.mode) ? "El chat no es compatible con este navegador" : "";
   $("#bar i").style.width = S.loading ? Math.round(S.loading.p * 100) + "%" : IL ? Math.round(IL.p * 100) + "%" : "0";
 }
 function paintComposer() {
@@ -620,21 +645,24 @@ function paintComposer() {
   send.innerHTML = S.busy
     ? '<svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>'
     : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
-  const media = S.mode !== "chat";
+  const media = S.mode !== "chat", obra = esTaller(S.mode);
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === S.mode);
   $("#attach").hidden = media; $("#think").hidden = media; $("#fmt").hidden = S.mode !== "video";
   $("#fmt").value = S.set.fmt;
-  $("#input").placeholder = S.mode === "image" ? "Describe la imagen que quieres crear…" : S.mode === "video" ? "Describe el video: tema, mensaje y estilo…" : "Escribe tu mensaje…";
-  send.disabled = !S.busy && (media ? !S.img.ready || !$("#input").value.trim() : !S.ready || (!$("#input").value.trim() && !S.pending.length));
+  $("#input").placeholder = S.mode === "image" ? "Describe la imagen que quieres crear…" : S.mode === "video" ? "Describe el video: tema, mensaje y estilo…" : S.mode === "game" ? "Describe el juego, o pide un cambio…" : S.mode === "model3d" ? "Describe el modelo 3D, o pide un cambio…" : "Escribe tu mensaje…";
+  const txt = $("#input").value.trim(), directo = obra || (!media && !!txt && !!taller?.detectar(txt));
+  send.disabled = !S.busy && (directo ? !txt : media ? !S.img.ready || !txt : !(S.ready || S.dormido) || (!$("#input").value.trim() && !S.pending.length));
   $("#think").setAttribute("aria-pressed", S.set.think);
   $("#chips").innerHTML = S.pending.map((f, i) => `<span class="file">${esc(f.name)}<button type="button" data-unfile="${i}" aria-label="Quitar ${esc(f.name)}">✕</button></span>`).join("");
   const hint = $("#hint");
-  if (media) {
+  if (obra) hint.textContent = S.ready ? "El motor lo arma y la IA pone la historia y lo que no digas." : S.mode === "game" ? "No hay que descargar nada. Con un modelo de chat, la IA además inventa la historia." : "No hay que descargar nada.";
+  else if (media) {
     if (S.gpu && !imgOK()) hint.textContent = "Este equipo no es compatible con el motor de imágenes (necesita una tarjeta gráfica con WebGPU).";
     else if (!S.img.ready && !S.img.loading) hint.innerHTML = `Para crear, primero <button type="button" data-loadimg>prepara el motor de imágenes</button>${S.img.cached ? "" : ` (${gb(ENGINE_GB)})`}.`;
     else if (S.img.loading) hint.textContent = "Preparando el motor de imágenes… puedes ir escribiendo.";
     else hint.textContent = S.ready ? "Se crea en este equipo. Powered by Stability AI." : "Consejo: carga un modelo de chat para que la IA mejore tu descripción. Powered by Stability AI.";
   }
+  else if (S.dormido && !S.ready) hint.textContent = "En reposo para no gastar memoria. Escribe y se despierta sola.";
   else if (!S.ready && !S.loading) hint.innerHTML = 'Para conversar, primero <button type="button" data-models>elige un modelo</button>.';
   else if (S.loading) hint.textContent = "Preparando la IA… puedes ir escribiendo.";
   else hint.textContent = "La IA puede equivocarse. Revisa los datos importantes.";
@@ -861,6 +889,7 @@ Si no sabes algo o no estás seguro, dilo con franqueza en lugar de inventar. No
 }
 const fullText = m => (m.content || "") + (m.files || []).filter(f => f.text).map(f => `\n\nArchivo «${f.name}»:\n\`\`\`\n${f.text}\n\`\`\``).join("");
 const maxTokens = () => +S.set.max + (S.set.think ? 1536 : 0);
+const conCuentas = t => { const c = CR?.cuentas(t) || []; return c.length ? `${t}\n\n[Cálculo exacto hecho por la página, úsalo tal cual: ${c.join("; ")}]` : t };
 function buildPrompt(c, upto, shrink = 1) {
   const sys = systemPrompt(c.messages[upto - 1]?.content || "");
   const budget = Math.floor((CTX - maxTokens() - sys.length / CH - 120) * shrink);
@@ -868,7 +897,7 @@ function buildPrompt(c, upto, shrink = 1) {
   for (let i = upto - 1; i >= 0; i--) {
     const m = c.messages[i];
     if (m.role === "assistant" && !m.content && !m.kind) continue;
-    let text = m.role === "user" ? fullText(m) : m.kind ? `(Aquí creé ${m.kind === "image" ? "una imagen" : "un video"} a partir de: «${m.prompt}».)` : m.content;
+    let text = m.role === "user" ? conCuentas(fullText(m)) : taller?.es(m.kind) ? taller.resumen(m) : m.kind ? `(Aquí creé ${m.kind === "image" ? "una imagen" : "un video"} a partir de: «${m.prompt}».)` : m.content;
     let t = Math.ceil(text.length / CH);
     if (used + t > budget) {
       if (out.length) break;
@@ -888,6 +917,11 @@ function newChat() {
 }
 async function send() {
   const input = $("#input"), text = input.value.trim();
+  S.uso = Date.now();
+  const crea = !text || S.busy || S.pending.length ? null : esTaller(S.mode) ? S.mode : S.mode === "chat" ? taller?.detectar(text) : null;
+  if (crea) { input.value = ""; grow(); return taller.hacer(crea, text) }
+  if (esTaller(S.mode)) return;
+  if (S.mode === "chat" && S.dormido && !S.ready && !S.busy && (text || S.pending.length)) { await despertar(); if (!S.ready) return }
   if (S.mode !== "chat") {
     if (S.busy || !text) return;
     if (!S.img.ready) { toast("Primero prepara el motor de imágenes."); loadImageEngine(); return }
@@ -917,7 +951,7 @@ function paintLive(c) {
     const stick = atBottom();
     const open = el.querySelector(".think")?.open;
     el.innerHTML = aiHTML(c.messages[i], i, true);
-    mountMedia();
+    mountMedia(); taller?.montar();
     const d = el.querySelector(".think"); if (d && open === false) d.open = false;
     if (stick) toBottom();
   });
@@ -1018,6 +1052,19 @@ async function releaseImg() {
   try { await I.engine?.release() } catch { }
   Object.assign(I, { ready: false, engine: null });
 }
+// Reposo: si no se usa un rato, suelta la memoria y se vuelve a cargar sola al escribir.
+S.uso = Date.now(); S.dormido = null;
+async function despertar() {
+  const k = S.dormido; if (!k || S.loading || S.busy) return;
+  await loadModel(k, true); if (S.ready) S.dormido = null;
+}
+setInterval(async () => {
+  if (!S.set.saver || S.busy || S.loading || S.img.loading || learning) return;
+  const q = (Date.now() - S.uso) / 60000;
+  if (S.img.ready && q > (esMedia(S.mode) ? 6 : 2)) { await releaseImg(); S.img.failed = false; paint() }
+  if (S.ready && q > (document.hidden ? 4 : 10)) { S.dormido = S.ready; await resetEngine(); paintTop(); paintComposer() }
+}, 30000);
+for (const e of ["pointerdown", "keydown"]) addEventListener(e, () => { S.uso = Date.now() }, { passive: true });
 async function prepareMedia() {
   if (S.set.saver && S.ready && model(S.ready).vram > 2.5 && !S.loading && !S.busy) {
     const light = ["rapida", "ligera"].find(k => S.cached[k]);
@@ -1051,6 +1098,20 @@ async function enhance(text) {
     const out = split(r.choices?.[0]?.message?.content || "").content.replace(/^["'«“]+|["'»”]+$/g, "").replace(/\s+/g, " ").trim();
     return out.length > 8 ? out.slice(0, 400) : text;
   } catch (e) { console.error(e); return text }
+}
+/** Pide un JSON al modelo de chat y avisa con lo que va escribiendo. Devuelve null si no hay modelo o falla. */
+async function pedirJSON(mensajes, esquema, max, alAvance) {
+  if (!S.ready || !S.engine) return null;
+  await engineFree();
+  let raw = "";
+  try {
+    const st = await S.engine.chat.completions.create({ messages: mensajes, stream: true, temperature: 0.7, top_p: 0.9, max_tokens: max, extra_body: { enable_thinking: false }, response_format: { type: "json_object", schema: JSON.stringify(esquema) } });
+    for await (const ch of st) { raw += ch.choices?.[0]?.delta?.content || ""; alAvance?.(CR.parcial(split(raw).content)) }
+  } catch (e) {
+    console.error(e);
+    if (GPU_LOST.test(String(e?.message || e))) { await resetEngine(); toast(friendly(e)); return null }
+  }
+  return CR.parcial(split(raw).content);
 }
 async function writeScript(text) {
   const fallback = () => {
@@ -1185,6 +1246,7 @@ function openSettings() {
 const input = $("#input");
 function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 220) + "px"; paintComposer() }
 input.addEventListener("input", grow);
+input.addEventListener("input", () => { if (S.dormido && S.mode === "chat" && !S.ready) despertar(); if (esMedia(S.mode)) maybeLoadImg() });
 input.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send() }
 });
@@ -1222,7 +1284,7 @@ $("#temp").addEventListener("input", e => { S.set.temp = +e.target.value; saveSe
 $("#maxlen").addEventListener("change", e => { S.set.max = +e.target.value; saveSet() });
 $("#export").addEventListener("click", () => {
   const c = chat(); if (!c?.messages.length) return toast("Esta conversación está vacía.");
-  const txt = `# ${c.title}\n\n` + c.messages.map(m => `**${m.role === "user" ? "Tú" : "Milisav IA"}:**\n\n${m.role === "user" ? fullText(m) : m.kind ? `(${m.kind === "image" ? "Imagen" : "Video"} creado: ${m.title || m.prompt})` : m.content}`).join("\n\n---\n\n");
+  const txt = `# ${c.title}\n\n` + c.messages.map(m => `**${m.role === "user" ? "Tú" : "Milisav IA"}:**\n\n${m.role === "user" ? fullText(m) : taller?.es(m.kind) ? taller.resumen(m) : m.kind ? `(${m.kind === "image" ? "Imagen" : "Video"} creado: ${m.title || m.prompt})` : m.content}`).join("\n\n---\n\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([txt], { type: "text/markdown" }));
   a.download = c.title.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 40).trim() + ".md";
@@ -1240,14 +1302,15 @@ $("#wipe").addEventListener("click", e => {
 const mediaIds = c => c.messages.flatMap(m => [...(m.shots || []), ...(m.scenes || [])].map(x => x.id)).filter(Boolean);
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.dataset.load) { S.downshift = null; return loadModel(t.dataset.load) }
+  if (t.dataset.cr) return taller?.clic(t);
+  if (t.dataset.load) { S.downshift = null; S.dormido = null; return loadModel(t.dataset.load) }
   if (t.dataset.loadimg !== undefined) return loadImageEngine();
   if (t.dataset.mode) {
     const prev = S.mode;
     S.mode = S.set.mode = t.dataset.mode; saveSet(); paint(); input.focus();
-    if (S.mode !== "chat" && prev === "chat") prepareMedia();
-    else if (S.mode === "chat" && prev !== "chat") prepareChat();
-    else if (S.mode !== "chat") maybeLoadImg();
+    if (esMedia(S.mode) && !esMedia(prev)) prepareMedia();
+    else if (!esMedia(S.mode) && esMedia(prev)) prepareChat();
+    else if (esMedia(S.mode)) maybeLoadImg();
     return;
   }
   if (t.dataset.forget) { S.mem = S.mem.filter(m => m.id !== t.dataset.forget); saveMem(); paintMem(); return }
@@ -1338,6 +1401,8 @@ document.addEventListener("click", async e => {
   }
 });
 
+const taller = CR?.crearTaller({ S, esc, chat, newChat, paint, paintTop, saveChats, saveSet, toast, download, fileName, pedirJSON, toBottom, DL_ICON }) || null;
+
 /* Instalar como app */
 let installEv = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; $("#install").hidden = false });
@@ -1374,11 +1439,11 @@ paint();
     if (crashed && model(crashed)) showError(`La última vez, el modelo ${model(crashed).name} no terminó de cargar; puede que a este equipo le falte memoria. Prueba con uno más pequeño.`);
     else if (S.set.model && S.cached[S.set.model]) {
       const light = ["rapida", "ligera"].find(k => S.cached[k]);
-      if (S.mode !== "chat" && S.set.saver && model(S.set.model).vram > 2.5 && light) { S.downshift = S.set.model; await loadModel(light, true) }
+      if (esMedia(S.mode) && S.set.saver && model(S.set.model).vram > 2.5 && light) { S.downshift = S.set.model; await loadModel(light, true) }
       else await loadModel(S.set.model);
     }
   } catch (e) { console.error(e) }
-  if (!imgCrash && (await imgCached) && S.mode !== "chat") maybeLoadImg();
+  if (!imgCrash && (await imgCached) && esMedia(S.mode)) maybeLoadImg();
 })();
 }
 </script>
