@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Milisav IA</title>
+<meta name="description" content="Una IA de chat que funciona dentro de tu navegador: sin cuentas, sin claves, sin pagos y sin enviar tus conversaciones a ningún servidor.">
+<meta name="theme-color" content="#0a2540">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0e2d4d;--bg3:#13375c;--line:#21486f;--ink:#fff;--mute:#a8c3dc;--sky:#8fd3ff;--pink:#ff5c8a;--r:14px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--sky)}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+pre,.tbl{overflow-x:auto}
+code{overflow-wrap:anywhere}
+svg{flex:none}
+
+#app{display:grid;grid-template-columns:272px minmax(0,1fr);height:100dvh}
+#side{background:#071c33;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px calc(12px + env(safe-area-inset-bottom));gap:12px;padding-top:calc(16px + env(safe-area-inset-top))}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;padding:2px 6px}
+.brand img{width:30px;height:30px;border-radius:8px}
+.new{display:flex;align-items:center;gap:8px;justify-content:center;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);font-weight:600}
+.new:hover{background:var(--bg3)}
+#chats{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:0 4px}
+#chats p{color:var(--mute);font-size:14px;padding:8px 6px;margin:0}
+.chat{display:flex;align-items:center;border-radius:10px}
+.chat button.open{flex:1;text-align:left;background:none;border:0;padding:10px 8px;min-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;color:var(--mute)}
+.chat.on{background:var(--bg2)}
+.chat.on button.open{color:var(--ink)}
+.chat:hover{background:var(--bg2)}
+.chat .del{background:none;border:0;width:36px;height:36px;border-radius:8px;color:var(--mute);opacity:0;display:grid;place-items:center}
+.chat:hover .del,.chat.on .del,.chat .del:focus-visible{opacity:1}
+.chat .del:hover{color:var(--pink)}
+.foot{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:10px}
+.foot button{display:flex;align-items:center;gap:10px;background:none;border:0;border-radius:10px;padding:8px;min-height:44px;text-align:left;color:var(--mute)}
+.foot button:hover{background:var(--bg2);color:var(--ink)}
+.foot small{color:var(--mute);font-size:13px;padding:2px 8px}
+
+main{display:flex;flex-direction:column;height:100dvh;position:relative}
+#top{display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));border-bottom:1px solid var(--line);min-height:60px}
+#menu{display:none;background:none;border:0;width:44px;height:44px;border-radius:10px;place-items:center}
+#modelBtn{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 10px;min-height:44px;font-weight:600}
+#modelBtn:hover{background:var(--bg3)}
+.dot{width:10px;height:10px;border-radius:50%;background:#5b7590}
+.dot.ok{background:#62e6a8}
+.dot.busy{background:var(--sky);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.35}}
+#status{color:var(--mute);font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar{position:absolute;left:0;right:0;top:calc(59px + env(safe-area-inset-top));height:3px;background:transparent}
+#bar i{display:block;height:100%;width:0;background:var(--pink);transition:width .3s}
+
+#log{flex:1;overflow-y:auto;padding:24px 16px 32px;scroll-behavior:smooth}
+.wrap{max-width:820px;margin:0 auto}
+
+/* Bienvenida */
+.hero{padding:clamp(8px,4vh,48px) 0 28px}
+.hero h1{font-weight:300;font-size:clamp(34px,6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px}
+.hero h1 b{font-weight:600;color:var(--sky)}
+.hero p{color:var(--mute);font-size:17px;max-width:60ch;margin:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:18px 12px;margin-top:26px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:8px;position:relative}
+.card.rec{border-color:var(--pink)}
+.card.on{border-color:var(--sky)}
+.card h3{margin:0;font-size:22px;font-weight:600;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card h3 span{font-size:13px;font-weight:400;color:var(--mute)}
+.tag{position:absolute;top:-11px;left:14px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;background:var(--pink);color:#2a0612;white-space:nowrap}
+.tag.dl{background:var(--sky);color:#06223a}
+.weight{height:6px;border-radius:3px;background:var(--bg);overflow:hidden}
+.weight i{display:block;height:100%;background:var(--sky)}
+.card p{margin:0;font-size:14px;color:var(--mute)}
+.card .meta{font-size:13px}
+.card button{margin-top:auto;min-height:44px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:600}
+.card.rec button{background:var(--pink);color:#2a0612}
+.card button:disabled{opacity:.5;cursor:default}
+.card .prog{font-size:13px;color:var(--sky)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px;border-top:1px solid var(--line);margin-top:30px;padding-top:22px}
+.strip h4{margin:0 0 4px;font-size:16px}
+.strip p{margin:0;color:var(--mute);font-size:15px}
+.device{margin-top:24px;padding:14px 16px;border-radius:var(--r);background:#071c33;font-size:14px;color:var(--mute)}
+.device b{color:var(--ink)}
+.device.bad{border:1px solid var(--pink);color:var(--ink)}
+
+/* Saludo con sugerencias */
+.greet{padding:clamp(16px,8vh,90px) 0 10px}
+.greet h1{font-weight:300;font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px}
+.greet p{color:var(--mute);margin:0 0 22px}
+.sugs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.sugs button{text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:64px}
+.sugs button:hover{background:var(--bg3);border-color:var(--sky)}
+.sugs b{display:block;font-weight:600}
+.sugs span{color:var(--mute);font-size:14px}
+
+/* Mensajes */
+.msg{margin:0 0 22px}
+.msg.user{display:flex;justify-content:flex-end}
+.bubble{background:var(--bg3);border-radius:18px 18px 4px 18px;padding:10px 16px;max-width:min(85%,640px);white-space:pre-wrap;overflow-wrap:anywhere}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;white-space:normal}
+.file{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+.msg.ai .body{line-height:1.65}
+.body>:first-child{margin-top:0}
+.body>:last-child{margin-bottom:0}
+.body p{margin:0 0 12px}
+.body h2,.body h3,.body h4{margin:18px 0 8px;line-height:1.25}
+.body h2{font-size:22px}.body h3{font-size:19px}.body h4{font-size:17px}
+.body ul,.body ol{margin:0 0 12px;padding-left:24px}
+.body li{margin:3px 0}
+.body li::marker{color:var(--sky)}
+.body strong{color:#fff;font-weight:700}
+.body code{background:#071c33;border:1px solid var(--line);border-radius:6px;padding:1px 5px;font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.body pre{position:relative;background:#06182b;border:1px solid var(--line);border-radius:12px;padding:38px 14px 14px;margin:0 0 12px}
+.body pre code{background:none;border:0;padding:0;white-space:pre;overflow-wrap:normal;display:block}
+.body pre .cp{position:absolute;top:6px;right:6px;font:600 13px var(--font);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-height:30px}
+.body pre .lang{position:absolute;top:10px;left:14px;font-size:12px;color:var(--mute)}
+.body blockquote{margin:0 0 12px;padding-left:14px;border-left:3px solid var(--sky);color:var(--mute)}
+.body hr{border:0;border-top:1px solid var(--line);margin:18px 0}
+.body table{border-collapse:collapse;margin:0 0 12px;font-size:15px}
+.body th,.body td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.body th{background:var(--bg2)}
+.think{margin:0 0 10px;border-left:2px solid var(--line);padding-left:12px;color:var(--mute);font-size:14px}
+.think summary{cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}
+.think summary::-webkit-details-marker{display:none}
+.think summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.think[open] summary::before{transform:rotate(45deg)}
+.think div{white-space:pre-wrap;padding:4px 0 6px;max-height:320px;overflow-y:auto}
+.acts{display:flex;gap:4px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.acts button{background:none;border:1px solid transparent;border-radius:8px;color:var(--mute);display:inline-flex;align-items:center;gap:6px;padding:6px 8px;min-height:36px;font-size:13px}
+.acts button:hover{border-color:var(--line);color:var(--ink)}
+.acts small{color:#7d9bb8;font-size:13px;margin-left:6px}
+.err{color:#ffd0dc;background:#3a1430;border:1px solid var(--pink);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0 0}
+.note{color:var(--mute);font-size:13px;margin:6px 0 0}
+.dots{display:inline-flex;gap:5px;padding:8px 0}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--sky);animation:pulse .7s infinite alternate}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+
+/* Caja de texto */
+#composer{padding:10px 16px calc(14px + env(safe-area-inset-bottom))}
+.box{max-width:820px;margin:0 auto;background:var(--bg2);border:1px solid var(--line);border-radius:20px;padding:8px}
+.box:focus-within{border-color:var(--sky)}
+#chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 4px}
+#chips:empty{display:none}
+#chips .file button{background:none;border:0;color:var(--mute);padding:0 0 0 4px;min-height:24px}
+#input{width:100%;resize:none;border:0;background:none;outline:none;padding:8px 8px 4px;max-height:220px;font-size:16px;line-height:1.5;display:block}
+#input::placeholder{color:#7d9bb8}
+.tools{display:flex;align-items:center;gap:6px}
+.icon{width:44px;height:44px;border-radius:12px;border:0;background:none;display:grid;place-items:center;color:var(--mute)}
+.icon:hover{background:var(--bg3);color:var(--ink)}
+#think{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:none;border-radius:999px;padding:0 14px;min-height:36px;font-size:14px;color:var(--mute)}
+#think[aria-pressed=true]{border-color:var(--sky);color:var(--sky);background:#0b3150}
+#send{margin-left:auto;width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+#send.stop{background:var(--pink);color:#2a0612}
+#send:disabled{opacity:.35;cursor:default}
+.hint{max-width:820px;margin:6px auto 0;text-align:center;color:#7d9bb8;font-size:13px}
+.hint button{background:none;border:0;color:var(--sky);text-decoration:underline;padding:0;font-size:13px}
+
+/* Diálogos */
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:0;width:min(920px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:#020b16cc}
+.dlg{padding:20px;overflow-y:auto;max-height:calc(100dvh - 26px)}
+.dlg header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.dlg h2{margin:0;font-size:24px;font-weight:600}
+.dlg .sub{color:var(--mute);margin:0 0 4px;font-size:15px}
+#settings{width:min(560px,calc(100% - 24px))}
+.field{display:flex;flex-direction:column;gap:6px;margin:18px 0 0}
+.field label,.field .lbl{font-weight:600}
+.field small{color:var(--mute);font-size:13px}
+.field textarea,.field select{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+.field textarea{min-height:88px;resize:vertical}
+.range{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+.range input{flex:1;accent-color:var(--pink);min-height:32px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);padding:0 14px;font-weight:600}
+.btn:hover{background:var(--bg3)}
+.btn.danger{border-color:#6a2442;color:#ffb3c7}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.mlist{display:flex;flex-direction:column;gap:6px}
+.mlist div{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg2);border-radius:10px;padding:6px 6px 6px 12px;font-size:15px}
+.mlist p{color:var(--mute);font-size:14px;margin:0}
+#toast{position:fixed;left:50%;top:calc(72px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;max-width:calc(100% - 32px)}
+#toast.on{opacity:1}
+#scrim{display:none}
+
+@media (max-width:820px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  #side{position:fixed;inset:0 auto 0 0;width:min(300px,85vw);z-index:5;transform:translateX(-102%);transition:transform .2s}
+  body.side #side{transform:none}
+  body.side #scrim{display:block;position:fixed;inset:0;background:#020b16aa;z-index:4}
+  #menu{display:grid}
+  #status{font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Conversaciones">
+    <div class="brand"><img src="icon.svg" alt="">Milisav IA</div>
+    <button class="new" id="newChat" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nueva conversación</button>
+    <nav id="chats"></nav>
+    <div class="foot">
+      <button type="button" id="openModels"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>Modelos</button>
+      <button type="button" id="openSettings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ajustes</button>
+      <button type="button" id="install" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Instalar como app</button>
+      <small>Funciona en tu equipo. Nada sale de aquí.</small>
+    </div>
+  </aside>
+  <div id="scrim"></div>
+  <main>
+    <header id="top">
+      <button id="menu" type="button" aria-label="Abrir conversaciones"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button id="modelBtn" type="button"><span class="dot" id="dot"></span><span id="modelName">Elegir modelo</span></button>
+      <span id="status"></span>
+    </header>
+    <div id="bar"><i></i></div>
+    <section id="log" aria-live="polite"><div class="wrap"><div class="hero"><h1>Tu propia IA, <b>funcionando en tu equipo.</b></h1><p>Cargando…</p></div></div></section>
+    <form id="composer" autocomplete="off">
+      <div class="box">
+        <div id="chips"></div>
+        <textarea id="input" rows="1" placeholder="Escribe tu mensaje…" aria-label="Mensaje"></textarea>
+        <div class="tools">
+          <button class="icon" type="button" id="attach" aria-label="Adjuntar archivo de texto" title="Adjuntar archivo de texto (.txt, .md, .csv, código…)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button>
+          <input type="file" id="file" multiple hidden accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.cs,.go,.rs,.rb,.php,.swift,.kt,.sql,.sh,.yml,.yaml,.toml,.ini,.log,.srt,.vtt,.tex,text/*">
+          <button id="think" type="button" aria-pressed="false" title="La IA razona paso a paso antes de responder: más lenta, pero mejor en problemas difíciles"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Pensar a fondo</button>
+          <button id="send" type="submit" aria-label="Enviar" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </div>
+      </div>
+      <p class="hint" id="hint">La IA puede equivocarse. Revisa los datos importantes.</p>
+    </form>
+  </main>
+</div>
+
+<dialog id="models" aria-labelledby="mTitle">
+  <div class="dlg">
+    <header><h2 id="mTitle">Elige el cerebro de tu IA</h2><button class="icon" type="button" data-close aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <p class="sub">Más grande es más inteligente, pero pide más memoria y tarda más en descargar. Cada modelo se descarga una sola vez y queda guardado en este navegador.</p>
+    <div id="mCards"></div>
+  </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="sTitle">
+  <div class="dlg">
+    <header><h2 id="sTitle">Ajustes</h2><button class="icon" type="button" data-close aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="field">
+      <label for="persona">Instrucciones para la IA</label>
+      <textarea id="persona" placeholder="Ej.: Respóndeme corto y en tono informal. Trabajo en ventas de ropa en Colombia."></textarea>
+      <small>La IA las tendrá en cuenta en todas las conversaciones.</small>
+    </div>
+    <div class="field">
+      <span class="lbl" id="tempL">Creatividad</span>
+      <div class="range"><span>Precisa</span><input type="range" id="temp" min="0" max="1.2" step="0.1" aria-labelledby="tempL"><span>Creativa</span></div>
+    </div>
+    <div class="field">
+      <label for="maxlen">Largo de las respuestas</label>
+      <select id="maxlen"><option value="768">Cortas</option><option value="1536">Normales</option><option value="3072">Largas (textos, código)</option></select>
+    </div>
+    <div class="field">
+      <span class="lbl">Modelos guardados en este equipo</span>
+      <div class="mlist" id="mList"><p>Revisando…</p></div>
+    </div>
+    <div class="field">
+      <span class="lbl">Conversaciones</span>
+      <div class="row">
+        <button class="btn" type="button" id="export">Descargar esta conversación</button>
+        <button class="btn danger" type="button" id="wipe">Borrar todas</button>
+      </div>
+      <small>Se guardan solo en este navegador. Si borras los datos del navegador, se pierden.</small>
+    </div>
+    <div class="field">
+      <span class="lbl">Instalar en el teléfono</span>
+      <small>En Android (Chrome): menú ⋮ y «Instalar app». En iPhone (Safari): botón Compartir y «Agregar a inicio».</small>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script type="module">
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const gb = n => (n < 1 ? Math.round(n * 1000) + " MB" : n.toLocaleString("es", { maximumFractionDigits: 1 }) + " GB");
+
+/* ---------- Modelos disponibles (Qwen3.5, licencia Apache 2.0) ---------- */
+const MODELS = [
+  { key: "ligera", name: "Ligera", base: "Qwen3.5-0.8B", size: "0,8 B", gb: 0.42, vram: 1.7, good: "Para teléfonos y equipos sencillos. Rápida, pero comete más errores." },
+  { key: "rapida", name: "Rápida", base: "Qwen3.5-2B", size: "2 B", gb: 1.06, vram: 2.3, good: "Buen equilibrio para portátiles y teléfonos recientes." },
+  { key: "potente", name: "Potente", base: "Qwen3.5-4B", size: "4 B", gb: 2.37, vram: 3.9, good: "Escribe, resume, traduce, razona y programa con soltura." },
+  { key: "maxima", name: "Máxima", base: "Qwen3.5-9B", size: "9 B", gb: 5.04, vram: 6.5, good: "La más inteligente. Para PC con buena tarjeta gráfica o Mac con 16 GB." },
+];
+const CTX = 8192;          // memoria de la conversación (tokens)
+const CH = 3;              // caracteres por token, aproximado
+
+const SUGS = [
+  ["Escribe un correo", "para pedir una cita con un cliente, en tono amable y profesional", "Escribe un correo amable y profesional para pedir una cita con un cliente la próxima semana."],
+  ["Explícame algo difícil", "como si tuviera 12 años: ¿cómo funciona la inflación?", "Explícame cómo funciona la inflación como si tuviera 12 años, con un ejemplo."],
+  ["Hazme un plan", "de 4 semanas para empezar a hacer ejercicio en casa", "Hazme un plan de 4 semanas para empezar a hacer ejercicio en casa, sin equipos, 30 minutos al día. Ponlo en una tabla."],
+  ["Ayúdame a programar", "una función en Python que encuentre duplicados en una lista", "Escribe una función en Python que encuentre los elementos duplicados de una lista y explica cómo funciona."],
+  ["Ideas para mi negocio", "10 nombres y lemas para una marca de ropa urbana", "Dame 10 ideas de nombre con su lema para una marca de ropa urbana (hoodies) dirigida a jóvenes."],
+  ["Mejora un texto", "pega tu texto y lo corrijo y lo hago más claro", "Corrige y mejora este texto para que sea más claro, sin cambiar lo que quiere decir:\n\n"],
+];
+
+/* ---------- Estado guardado en este navegador ---------- */
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const S = {
+  set: Object.assign({ model: null, persona: "", temp: 0.7, max: 1536, think: false }, load("ia.settings.v1", {})),
+  chats: load("ia.chats.v1", []),
+  cur: null, engine: null, worker: null, wl: null, gpu: null, f16: true,
+  ready: null, loading: null, busy: false, cached: {}, pending: [],
+};
+S.cur = S.chats[0]?.id ?? null;
+const saveSet = () => { try { localStorage.setItem("ia.settings.v1", JSON.stringify(S.set)) } catch {} };
+function saveChats() {
+  try { localStorage.setItem("ia.chats.v1", JSON.stringify(S.chats)); return }
+  catch {}
+  // Sin espacio: quitar el texto de los archivos adjuntos de las conversaciones viejas y reintentar.
+  for (const c of S.chats) if (c.id !== S.cur) for (const m of c.messages) for (const f of m.files || []) delete f.text;
+  try { localStorage.setItem("ia.chats.v1", JSON.stringify(S.chats)) } catch { toast("No queda espacio para guardar más conversaciones. Borra algunas.") }
+}
+const chat = () => S.chats.find(c => c.id === S.cur);
+const model = k => MODELS.find(m => m.key === k);
+const modelId = m => `${m.base}-${S.f16 ? "q4f16_1" : "q4f32_1"}-MLC`;
+const lib = () => (S.wl ??= import("./lib/web-llm.js"));
+
+let toastT;
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600) }
+
+/* ---------- Equipo: ¿puede usar la tarjeta gráfica? ---------- */
+const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+async function detect() {
+  if (!("gpu" in navigator)) return { ok: false };
+  try {
+    const a = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    if (!a) return { ok: false };
+    const i = a.info || {};
+    return { ok: true, f16: a.features.has("shader-f16"), fallback: !!(a.isFallbackAdapter || i.isFallbackAdapter), name: [i.vendor, i.architecture, i.description].filter(Boolean).join(" · ") };
+  } catch { return { ok: false } }
+}
+function recommend() {
+  const g = S.gpu, mem = navigator.deviceMemory || 8;
+  if (!g?.ok || g.fallback || ios) return "ligera";
+  if (mobile) return mem >= 8 ? "rapida" : "ligera";
+  return mem <= 4 ? "rapida" : "potente";
+}
+
+/* ---------- Texto con formato (Markdown), siempre escapado ---------- */
+function inl(s) {
+  const codes = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, c) => (codes.push(`<code>${c}</code>`), `\u0001${codes.length - 1}\u0001`));
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/__([^_\n]+)__/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/(^|[^_\w])_(?!\s)([^_\n]+?)_(?!\w)/g, "$1<em>$2</em>")
+    .replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+  return s.replace(/\u0001(\d+)\u0001/g, (_, n) => codes[n]);
+}
+function md(src) {
+  const blocks = [];
+  src = String(src).replace(/```([\w+#.-]*)[^\n]*\n?([\s\S]*?)(?:```|$)/g, (_, lang, code) => {
+    blocks.push(`<pre>${lang ? `<span class="lang">${esc(lang)}</span>` : ""}<button class="cp" type="button">Copiar</button><code>${esc(code.replace(/\n$/, ""))}</code></pre>`);
+    return `\n\u0000${blocks.length - 1}\u0000\n`;
+  });
+  const L = esc(src).split("\n");
+  let html = "", list = null, para = [];
+  const flush = () => { if (para.length) { html += `<p>${inl(para.join("\n")).replace(/\n/g, "<br>")}</p>`; para = [] } };
+  const close = () => { if (list) { html += `</${list}>`; list = null } };
+  const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i]; let m;
+    if (/^\u0000\d+\u0000$/.test(l.trim())) { flush(); close(); html += blocks[+l.trim().slice(1, -1)]; continue }
+    if (!l.trim()) { flush(); close(); continue }
+    if ((m = /^(#{1,6})\s+(.*)/.exec(l))) { flush(); close(); const n = Math.min(m[1].length + 1, 4); html += `<h${n}>${inl(m[2])}</h${n}>`; continue }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); close(); html += "<hr>"; continue }
+    if ((m = /^&gt;\s?(.*)/.exec(l))) { flush(); close(); html += `<blockquote>${inl(m[1])}</blockquote>`; continue }
+    if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|?\s*:?-{2,}/.test(L[i + 1] || "")) {
+      flush(); close();
+      const head = cells(l); let body = ""; i++;
+      while (i + 1 < L.length && /^\s*\|.*\|\s*$/.test(L[i + 1])) { i++; body += "<tr>" + cells(L[i]).map(c => `<td>${inl(c)}</td>`).join("") + "</tr>" }
+      html += `<div class="tbl"><table><thead><tr>${head.map(c => `<th>${inl(c)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+      continue;
+    }
+    if ((m = /^\s*([-*+•]|\d+[.)])\s+(.*)/.exec(l))) {
+      flush(); const t = /\d/.test(m[1]) ? "ol" : "ul";
+      if (list !== t) { close(); html += `<${t}>`; list = t }
+      html += `<li>${inl(m[2])}</li>`; continue;
+    }
+    if (list && /^\s{2,}\S/.test(l)) { html = html.replace(/<\/li>$/, "<br>" + inl(l.trim()) + "</li>"); continue }
+    close(); para.push(l);
+  }
+  flush(); close();
+  return html.replace(/\u0000(\d+)\u0000/g, (_, n) => blocks[n]);
+}
+const plain = s => String(s).replace(/```[\s\S]*?(```|$)/g, " (código) ").replace(/[#*_`>|~]+/g, " ").replace(/\s+/g, " ").trim();
+
+/* Separa el razonamiento (<think>…</think>) de la respuesta */
+function split(raw) {
+  let think = "", content = raw, thinking = false;
+  const s = raw.indexOf("<think>"), e = raw.indexOf("</think>");
+  if (s !== -1 && (e === -1 || e < s)) { think = raw.slice(s + 7); content = raw.slice(0, s); thinking = true }
+  else if (s !== -1) { think = raw.slice(s + 7, e); content = raw.slice(0, s) + raw.slice(e + 8) }
+  else if (e !== -1) { think = raw.slice(0, e); content = raw.slice(e + 8) }
+  return { think: think.trim(), content: content.trim(), thinking };
+}
+
+/* ---------- Pintar la interfaz ---------- */
+function cardsHTML() {
+  const rec = recommend(), max = MODELS[MODELS.length - 1].gb;
+  return `<div class="cards">${MODELS.map(m => {
+    const on = S.ready === m.key, ld = S.loading?.key === m.key, isRec = rec === m.key && !on;
+    const label = on ? "En uso" : ld ? "Cargando…" : S.cached[m.key] ? "Usar" : `Descargar ${gb(m.gb)}`;
+    return `<div class="card${isRec ? " rec" : ""}${on ? " on" : ""}">
+      ${isRec ? '<span class="tag">Recomendada</span>' : S.cached[m.key] ? '<span class="tag dl">Ya descargada</span>' : ""}
+      <h3>${m.name} <span>${m.size} parámetros</span></h3>
+      <div class="weight" title="Tamaño relativo"><i style="width:${Math.max(6, m.gb / max * 100)}%"></i></div>
+      <p>${m.good}</p>
+      <p class="meta">Descarga ${gb(m.gb)} · usa unos ${gb(m.vram)} de memoria gráfica</p>
+      ${ld ? `<p class="prog" data-prog>${esc(S.loading.text)}</p>` : ""}
+      <button type="button" data-load="${m.key}"${on || S.loading || !S.gpu?.ok ? " disabled" : ""}>${label}</button>
+    </div>`;
+  }).join("")}</div>`;
+}
+function deviceHTML() {
+  const g = S.gpu;
+  if (!g) return `<div class="device">Revisando tu equipo…</div>`;
+  if (!g.ok) return `<div class="device bad"><b>Este navegador no puede usar la tarjeta gráfica (WebGPU), que la IA necesita.</b><br>Ábrela en Chrome o Edge actualizados en un computador o en Android, o en Safari 26 o posterior en iPhone, iPad o Mac.${isSecureContext ? "" : " La página también debe abrirse con https:// (por ejemplo, desde GitHub Pages)."}</div>`;
+  return `<div class="device">Este equipo puede usar la IA. ${g.name ? `Tarjeta gráfica: <b>${esc(g.name)}</b>.` : ""} ${g.fallback ? "Parece un modo de respaldo lento: usa el modelo Ligera." : ""}</div>`;
+}
+function welcomeHTML() {
+  return `<div class="wrap"><div class="hero">
+    <h1>Tu propia IA, <b>funcionando en tu equipo.</b></h1>
+    <p>Sin cuentas, sin claves y sin pagar suscripciones. La inteligencia corre en la tarjeta gráfica de este dispositivo: tus conversaciones nunca salen de aquí y, una vez descargada, sirve hasta sin internet.</p>
+    ${cardsHTML()}
+    ${deviceHTML()}
+  </div>
+  <div class="strip">
+    <div><h4>Se descarga una sola vez</h4><p>Eliges un modelo y queda guardado en el navegador. Las siguientes veces abre en segundos.</p></div>
+    <div><h4>Funciona sin internet</h4><p>Después de la primera descarga puedes usarla en modo avión. Instálala como app desde el menú.</p></div>
+    <div><h4>Privada de verdad</h4><p>No hay servidor que lea lo que escribes. Todo se procesa y se guarda en este equipo.</p></div>
+  </div></div>`;
+}
+function greetHTML() {
+  const m = model(S.ready);
+  return `<div class="wrap"><div class="greet"><h1>¿En qué te ayudo?</h1><p>Modelo ${m.name} listo. Escribe lo que quieras o prueba una idea:</p>
+    <div class="sugs">${SUGS.map((s, i) => `<button type="button" data-sug="${i}"><b>${s[0]}</b><span>${s[1]}</span></button>`).join("")}</div></div></div>`;
+}
+function thinkHTML(m, live) {
+  if (!m.think) return "";
+  return `<details class="think"${live ? " open" : ""}><summary>${live ? "Pensando…" : "Ver cómo lo pensó"}</summary><div>${esc(m.think)}</div></details>`;
+}
+function aiHTML(m, i, live) {
+  const body = m.content ? md(m.content) : (live && !m.think ? '<span class="dots"><i></i><i></i><i></i></span>' : "");
+  const last = i === chat().messages.length - 1;
+  const acts = !live ? `<div class="acts">
+      ${m.content ? `<button type="button" data-act="copy" data-i="${i}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h9"/></svg>Copiar</button>` : ""}
+      ${m.content && "speechSynthesis" in window ? `<button type="button" data-act="speak" data-i="${i}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>Leer</button>` : ""}
+      ${last ? `<button type="button" data-act="again" data-i="${i}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>${m.content ? "Otra respuesta" : "Reintentar"}</button>` : ""}
+      ${m.speed ? `<small>${Math.round(m.speed)} tokens/s · ${esc(model(m.model)?.name || "")}</small>` : ""}
+    </div>` : "";
+  return `${thinkHTML(m, live && m.thinking)}<div class="body">${body}</div>${m.cut ? '<p class="note">La respuesta se cortó por largo. Escribe «sigue» para que continúe, o sube el largo en Ajustes.</p>' : ""}${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${acts}`;
+}
+function msgsHTML(c) {
+  return `<div class="wrap">${c.messages.map((m, i) => m.role === "user"
+    ? `<div class="msg user"><div class="bubble">${m.files?.length ? `<div class="files">${m.files.map(f => `<span class="file">${esc(f.name)}</span>`).join("")}</div>` : ""}${esc(m.content)}</div></div>`
+    : `<div class="msg ai" id="m${i}">${aiHTML(m, i, S.busy && i === c.messages.length - 1)}</div>`).join("")}</div>`;
+}
+function paintLog() {
+  const c = chat(), log = $("#log");
+  if (c && c.messages.length) log.innerHTML = msgsHTML(c);
+  else log.innerHTML = S.ready ? greetHTML() : welcomeHTML();
+}
+function paintSide() {
+  const list = [...S.chats].sort((a, b) => b.updated - a.updated);
+  $("#chats").innerHTML = list.length ? list.map(c => `<div class="chat${c.id === S.cur ? " on" : ""}"><button class="open" type="button" data-open="${c.id}">${esc(c.title)}</button><button class="del" type="button" data-del="${c.id}" aria-label="Borrar «${esc(c.title)}»"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join("")
+    : "<p>Tus conversaciones aparecerán aquí.</p>";
+}
+function paintTop() {
+  const m = model(S.ready);
+  $("#modelName").textContent = S.loading ? model(S.loading.key).name : m ? m.name : "Elegir modelo";
+  $("#dot").className = "dot" + (S.loading || S.busy ? " busy" : m ? " ok" : "");
+  $("#status").textContent = S.loading ? S.loading.text : S.busy ? "Escribiendo…" : m ? "Lista · funciona en este equipo" : S.gpu && !S.gpu.ok ? "Este navegador no es compatible" : "";
+  $("#bar i").style.width = S.loading ? Math.round(S.loading.p * 100) + "%" : "0";
+}
+function paintComposer() {
+  const send = $("#send");
+  send.classList.toggle("stop", S.busy);
+  send.setAttribute("aria-label", S.busy ? "Detener" : "Enviar");
+  send.innerHTML = S.busy
+    ? '<svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>'
+    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  send.disabled = !S.busy && (!S.ready || (!$("#input").value.trim() && !S.pending.length));
+  $("#think").setAttribute("aria-pressed", S.set.think);
+  $("#chips").innerHTML = S.pending.map((f, i) => `<span class="file">${esc(f.name)}<button type="button" data-unfile="${i}" aria-label="Quitar ${esc(f.name)}">✕</button></span>`).join("");
+  const hint = $("#hint");
+  if (!S.ready && !S.loading) hint.innerHTML = 'Para conversar, primero <button type="button" data-models>elige un modelo</button>.';
+  else if (S.loading) hint.textContent = "Preparando la IA… puedes ir escribiendo.";
+  else hint.textContent = "La IA puede equivocarse. Revisa los datos importantes.";
+}
+function paint() { paintSide(); paintTop(); paintLog(); paintComposer(); paintModelsDlg(); }
+function paintModelsDlg() { if ($("#models").open) $("#mCards").innerHTML = cardsHTML() }
+const atBottom = () => { const l = $("#log"); return l.scrollHeight - l.scrollTop - l.clientHeight < 120 };
+const toBottom = () => { const l = $("#log"); l.scrollTop = l.scrollHeight };
+
+/* ---------- Cargar un modelo ---------- */
+function progressText(r, m) {
+  const t = r.text || "";
+  if (/^Fetching/.test(t)) return `Descargando ${m.name}: ${gb(r.progress * m.gb)} de ${gb(m.gb)} (${Math.floor(r.progress * 100)} %)`;
+  if (/^Loading model from cache/.test(t)) return `Cargando ${m.name} desde este equipo (${Math.floor(r.progress * 100)} %)`;
+  if (/shader/i.test(t)) return `Preparando la tarjeta gráfica (${Math.floor(r.progress * 100)} %)`;
+  if (/^Finish/.test(t)) return "Lista";
+  return `Preparando ${m.name}…`;
+}
+const GPU_LOST = /device.*lost|Instance reference|already been disposed|Instance dropped/i;
+function friendly(e) {
+  const t = String(e?.message || e);
+  if (GPU_LOST.test(t)) return "La tarjeta gráfica se detuvo, casi siempre porque le faltó memoria. Cierra otras pestañas o elige un modelo más pequeño.";
+  if (t === "ESPACIO") return "No hay espacio suficiente en este equipo para descargar ese modelo. Libera espacio o elige uno más pequeño.";
+  if (/quota|QuotaExceeded/i.test(t)) return "El navegador no dejó guardar el modelo por falta de espacio. Libera espacio o elige uno más pequeño.";
+  if (/device.*lost|out of memory|OOM|allocat|exceeds|maxBufferSize|maxStorageBufferBindingSize/i.test(t)) return "A la tarjeta gráfica no le alcanzó la memoria. Cierra otras pestañas o elige un modelo más pequeño (Rápida o Ligera).";
+  if (/fetch|network|Load failed/i.test(t)) return "Se cortó la descarga. Revisa tu conexión y vuelve a intentarlo: lo ya descargado no se pierde.";
+  if (/shader-f16|f16/i.test(t)) return "Tu tarjeta gráfica no admite un formato que este modelo necesita. Recarga la página e inténtalo de nuevo.";
+  return "Algo salió mal: " + t.slice(0, 300);
+}
+async function resetEngine() {
+  try { await S.engine?.unload() } catch {}
+  try { S.worker?.terminate() } catch {}
+  S.engine = null; S.worker = null; S.ready = null;
+}
+async function loadModel(key) {
+  if (S.loading || S.busy) return;
+  const m = model(key), id = modelId(m);
+  S.loading = { key, p: 0, text: `Preparando ${m.name}…` };
+  paint();
+  try {
+    const wl = await lib();
+    try { await navigator.storage?.persist?.() } catch {}
+    const cached = await wl.hasModelInCache(id).catch(() => false);
+    if (!cached) {
+      const est = await navigator.storage?.estimate?.().catch(() => null);
+      if (est?.quota && est.quota - (est.usage || 0) < m.gb * 1.05e9) throw new Error("ESPACIO");
+    }
+    let flagged = false;
+    const cb = r => {
+      if (!S.loading) return;
+      // Marca que el modelo está entrando a la tarjeta gráfica: si el navegador cierra la pestaña aquí, no se reintenta solo.
+      if (!flagged && /^Loading/.test(r.text || "")) { flagged = true; try { localStorage.setItem("ia.loading", key) } catch {} }
+      S.loading.p = r.progress || 0; S.loading.text = progressText(r, m); paintTop(); const p = document.querySelector("[data-prog]"); if (p) p.textContent = S.loading.text };
+    const opts = { context_window_size: CTX };
+    if (!S.engine) {
+      S.worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+      S.engine = await wl.CreateWebWorkerMLCEngine(S.worker, id, { initProgressCallback: cb }, opts);
+    } else {
+      S.ready = null;
+      S.engine.setInitProgressCallback(cb);
+      await S.engine.reload(id, opts);
+    }
+    S.ready = key; S.cached[key] = true;
+    S.set.model = key; saveSet();
+    S.loading = null;
+    if ($("#models").open) $("#models").close();
+    toast(`${m.name} lista para usar`);
+    $("#input").focus();
+  } catch (e) {
+    console.error(e);
+    S.loading = null;
+    await resetEngine();
+    toast(friendly(e));
+    showError(friendly(e));
+  } finally {
+    S.loading = null;
+    try { localStorage.removeItem("ia.loading") } catch {}
+    paint();
+  }
+}
+function showError(t) {
+  // Muestra el error junto a las tarjetas de modelos.
+  requestAnimationFrame(() => {
+    const where = $("#models").open ? $("#mCards") : $("#log .hero") || $("#log .wrap");
+    if (!where) return;
+    const p = document.createElement("p"); p.className = "err"; p.textContent = t; where.append(p);
+  });
+}
+
+/* ---------- Conversar ---------- */
+function systemPrompt() {
+  const hoy = new Date().toLocaleDateString("es", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  let s = `Eres Milisav IA, un asistente muy capaz que funciona por completo en el dispositivo del usuario, sin conexión a internet. Hoy es ${hoy}.
+Responde siempre en el idioma en que te escriben (por defecto, español). Sé claro, directo y útil: ve al grano, organiza con títulos cortos, listas o tablas cuando ayuden y pon el código en bloques con su lenguaje.
+Si no sabes algo o no estás seguro, dilo con franqueza en lugar de inventar. No puedes navegar por internet ni ver datos en tiempo real.`;
+  if (S.set.persona.trim()) s += `\n\nInstrucciones del usuario (síguelas siempre):\n${S.set.persona.trim()}`;
+  return s;
+}
+const fullText = m => (m.content || "") + (m.files || []).filter(f => f.text).map(f => `\n\nArchivo «${f.name}»:\n\`\`\`\n${f.text}\n\`\`\``).join("");
+const maxTokens = () => +S.set.max + (S.set.think ? 1536 : 0);
+function buildPrompt(c, upto, shrink = 1) {
+  const sys = systemPrompt();
+  const budget = Math.floor((CTX - maxTokens() - sys.length / CH - 120) * shrink);
+  const out = []; let used = 0, cut = false;
+  for (let i = upto - 1; i >= 0; i--) {
+    const m = c.messages[i];
+    if (m.role === "assistant" && !m.content) continue;
+    let text = m.role === "user" ? fullText(m) : m.content;
+    let t = Math.ceil(text.length / CH);
+    if (used + t > budget) {
+      if (out.length) break;
+      text = text.slice(0, Math.max(200, (budget - used) * CH)); t = budget - used; cut = true;
+    }
+    const prev = out[0];
+    if (prev && prev.role === m.role) prev.content = text + "\n\n" + prev.content;
+    else out.unshift({ role: m.role, content: text });
+    used += t;
+  }
+  while (out.length && out[0].role !== "user") out.shift();
+  return { messages: [{ role: "system", content: sys }, ...out], cut };
+}
+function newChat() {
+  const c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: "Nueva conversación", created: Date.now(), updated: Date.now(), messages: [] };
+  S.chats.push(c); S.cur = c.id; return c;
+}
+async function send() {
+  const input = $("#input"), text = input.value.trim();
+  if (S.busy || !S.ready || (!text && !S.pending.length)) return;
+  const c = chat() || newChat();
+  if (!c.messages.length) c.title = (text || S.pending[0].name).replace(/\s+/g, " ").slice(0, 60);
+  c.messages.push({ role: "user", content: text, files: S.pending.splice(0) });
+  input.value = ""; grow();
+  c.messages.push({ role: "assistant", content: "" });
+  await generate(c);
+}
+let raf = 0;
+function paintLive(c) {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    const i = c.messages.length - 1, el = document.getElementById("m" + i);
+    if (!el || c.id !== S.cur) return;
+    const stick = atBottom();
+    const open = el.querySelector(".think")?.open;
+    el.innerHTML = aiHTML(c.messages[i], i, true);
+    const d = el.querySelector(".think"); if (d && open === false) d.open = false;
+    if (stick) toBottom();
+  });
+}
+async function generate(c) {
+  const a = c.messages[c.messages.length - 1];
+  Object.assign(a, { content: "", think: "", error: "", note: "", cut: false, speed: 0, model: S.ready });
+  S.busy = true; S.stopped = false; c.updated = Date.now();
+  paint(); toBottom();
+  let raw = "", reload = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { messages, cut } = buildPrompt(c, c.messages.length - 1, [1, 0.6, 0.35][attempt]);
+    if (cut) a.note = "El mensaje o archivo era muy largo: la IA leyó solo la primera parte.";
+    try {
+      const stream = await S.engine.chat.completions.create({
+        messages, stream: true, stream_options: { include_usage: true },
+        temperature: +S.set.temp, top_p: S.set.think ? 0.95 : 0.8, presence_penalty: 0.5, frequency_penalty: 0,
+        max_tokens: maxTokens(),
+        extra_body: S.set.think ? {} : { enable_thinking: false },
+      });
+      for await (const ch of stream) {
+        const ch0 = ch.choices?.[0];
+        const d = ch0?.delta?.content;
+        if (d) { raw += d; Object.assign(a, split(raw)); paintLive(c) }
+        if (ch0?.finish_reason === "length") a.cut = true;
+        if (ch.usage?.extra?.decode_tokens_per_s) a.speed = ch.usage.extra.decode_tokens_per_s;
+      }
+      break;
+    } catch (e) {
+      console.error(e);
+      if (/context window|ContextWindowSize/i.test(e?.message) && attempt < 2) { raw = ""; continue }
+      a.error = friendly(e);
+      if (GPU_LOST.test(String(e?.message || e))) { reload = S.ready; a.error += " Estoy cargando el modelo otra vez; cuando esté listo, toca «Reintentar»." }
+      break;
+    }
+  }
+  delete a.thinking;
+  if (!a.content && a.think && !a.error) a.cut = true;
+  if (!a.content && !a.think && !a.error) { if (S.stopped) a.note = "Detuviste la respuesta."; else a.error = "La IA no respondió. Intenta de nuevo." }
+  S.busy = false; c.updated = Date.now();
+  saveChats(); paint(); if (atBottom()) toBottom();
+  if (reload) { await resetEngine(); paint(); loadModel(reload) }
+}
+function stop() { S.stopped = true; try { S.engine?.interruptGenerate() } catch {} }
+
+/* ---------- Archivos adjuntos (texto) ---------- */
+async function addFiles(files) {
+  for (const f of files) {
+    if (f.size > 3e6) { toast(`«${f.name}» es muy grande (máximo 3 MB).`); continue }
+    let t = ""; try { t = await f.text() } catch { }
+    const bad = (t.slice(0, 5000).match(/[\u0000\uFFFD]/g) || []).length;
+    if (!t.trim() || bad > 5) { toast(`«${f.name}» no es de texto. Puedo leer .txt, .md, .csv, .json, código y similares.`); continue }
+    S.pending.push({ name: f.name, text: t.slice(0, 60000) });
+  }
+  paintComposer();
+}
+
+/* ---------- Ajustes ---------- */
+async function paintModelList() {
+  const box = $("#mList");
+  try {
+    const wl = await lib();
+    const rows = [];
+    for (const m of MODELS) for (const q of ["q4f16_1", "q4f32_1"]) {
+      const id = `${m.base}-${q}-MLC`;
+      if (await wl.hasModelInCache(id).catch(() => false)) rows.push({ m, id });
+    }
+    box.innerHTML = rows.length ? rows.map(r => `<div><span>${r.m.name} · ${gb(r.m.gb)}</span><button class="btn danger" type="button" data-rm="${r.id}" data-key="${r.m.key}">Borrar</button></div>`).join("")
+      : "<p>Todavía no hay modelos descargados.</p>";
+  } catch { box.innerHTML = "<p>No se pudo revisar.</p>" }
+}
+function openSettings() {
+  $("#persona").value = S.set.persona; $("#temp").value = S.set.temp; $("#maxlen").value = S.set.max;
+  $("#settings").showModal(); paintModelList();
+}
+
+/* ---------- Eventos ---------- */
+const input = $("#input");
+function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 220) + "px"; paintComposer() }
+input.addEventListener("input", grow);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); send() }
+});
+$("#composer").addEventListener("submit", e => { e.preventDefault(); S.busy ? stop() : send() });
+$("#think").addEventListener("click", () => { S.set.think = !S.set.think; saveSet(); paintComposer(); toast(S.set.think ? "Pensar a fondo: activado (más lento, mejor en problemas difíciles)" : "Pensar a fondo: desactivado") });
+$("#attach").addEventListener("click", () => $("#file").click());
+$("#file").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = "" });
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer?.files?.length) addFiles([...e.dataTransfer.files]) });
+$("#newChat").addEventListener("click", () => { if (S.busy) return; const c = chat(); if (!c || c.messages.length) newChat(); document.body.classList.remove("side"); paint(); input.focus() });
+$("#menu").addEventListener("click", () => document.body.classList.add("side"));
+$("#scrim").addEventListener("click", () => document.body.classList.remove("side"));
+$("#modelBtn").addEventListener("click", () => { $("#mCards").innerHTML = cardsHTML(); $("#models").showModal() });
+$("#openModels").addEventListener("click", () => { document.body.classList.remove("side"); $("#mCards").innerHTML = cardsHTML(); $("#models").showModal() });
+$("#openSettings").addEventListener("click", () => { document.body.classList.remove("side"); openSettings() });
+for (const d of document.querySelectorAll("dialog")) {
+  d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-close]")) d.close() });
+}
+$("#persona").addEventListener("change", e => { S.set.persona = e.target.value; saveSet() });
+$("#temp").addEventListener("input", e => { S.set.temp = +e.target.value; saveSet() });
+$("#maxlen").addEventListener("change", e => { S.set.max = +e.target.value; saveSet() });
+$("#export").addEventListener("click", () => {
+  const c = chat(); if (!c?.messages.length) return toast("Esta conversación está vacía.");
+  const txt = `# ${c.title}\n\n` + c.messages.map(m => `**${m.role === "user" ? "Tú" : "Milisav IA"}:**\n\n${m.role === "user" ? fullText(m) : m.content}`).join("\n\n---\n\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/markdown" }));
+  a.download = c.title.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 40).trim() + ".md";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+$("#wipe").addEventListener("click", e => {
+  const b = e.currentTarget;
+  if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Toca otra vez para confirmar"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Borrar todas" }, 4000); return }
+  if (S.busy) return;
+  S.chats = []; S.cur = null; saveChats(); b.dataset.sure = ""; b.textContent = "Borrar todas"; paint(); toast("Conversaciones borradas");
+});
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.load) return loadModel(t.dataset.load);
+  if (t.dataset.models !== undefined) { $("#mCards").innerHTML = cardsHTML(); return $("#models").showModal() }
+  if (t.dataset.sug) {
+    const s = SUGS[+t.dataset.sug]; input.value = s[2]; grow(); input.focus();
+    if (!s[2].endsWith("\n\n")) send();
+    return;
+  }
+  if (t.dataset.open) { if (S.busy) return toast("Espera a que termine la respuesta o detenla."); S.cur = t.dataset.open; document.body.classList.remove("side"); paint(); toBottom(); return }
+  if (t.dataset.del) {
+    if (S.busy && t.dataset.del === S.cur) return;
+    S.chats = S.chats.filter(c => c.id !== t.dataset.del);
+    if (S.cur === t.dataset.del) S.cur = [...S.chats].sort((a, b) => b.updated - a.updated)[0]?.id ?? null;
+    saveChats(); paint(); return;
+  }
+  if (t.dataset.unfile) { S.pending.splice(+t.dataset.unfile, 1); return paintComposer() }
+  if (t.classList.contains("cp")) {
+    try { await navigator.clipboard.writeText(t.parentElement.querySelector("code").textContent); t.textContent = "Copiado"; setTimeout(() => t.textContent = "Copiar", 1500) } catch { toast("No se pudo copiar") }
+    return;
+  }
+  if (t.dataset.act) {
+    const c = chat(), i = +t.dataset.i, m = c?.messages[i]; if (!m) return;
+    if (t.dataset.act === "copy") { try { await navigator.clipboard.writeText(m.content); toast("Respuesta copiada") } catch { toast("No se pudo copiar") } }
+    if (t.dataset.act === "speak") {
+      if (speechSynthesis.speaking) { speechSynthesis.cancel(); return }
+      const u = new SpeechSynthesisUtterance(plain(m.content)); u.lang = "es-ES";
+      const vs = speechSynthesis.getVoices();
+      u.voice = vs.find(v => v.lang.startsWith("es") && v.localService) || vs.find(v => v.lang.startsWith("es")) || null;
+      speechSynthesis.speak(u);
+    }
+    if (t.dataset.act === "again" && !S.busy && S.ready) generate(c);
+    return;
+  }
+  if (t.dataset.rm) {
+    const wl = await lib();
+    if (S.ready === t.dataset.key && modelId(model(t.dataset.key)) === t.dataset.rm) await resetEngine();
+    await wl.deleteModelAllInfoInCache(t.dataset.rm).catch(() => {});
+    S.cached[t.dataset.key] = false;
+    if (S.set.model === t.dataset.key) { S.set.model = null; saveSet() }
+    toast("Modelo borrado"); paintModelList(); paint();
+  }
+});
+
+/* Instalar como app */
+let installEv = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; $("#install").hidden = false });
+$("#install").addEventListener("click", async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice.catch(() => {}); installEv = null; $("#install").hidden = true });
+if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+/* ---------- Arranque ---------- */
+paint();
+(async () => {
+  S.gpu = await detect();
+  S.f16 = !!S.gpu.f16;
+  paint();
+  if (!S.gpu.ok) return;
+  try {
+    const wl = await lib();
+    for (const m of MODELS) S.cached[m.key] = await wl.hasModelInCache(modelId(m)).catch(() => false);
+    paint();
+    // Si ya había un modelo descargado, se carga solo, salvo que la última carga no haya terminado
+    // (el navegador pudo cerrar la pestaña por falta de memoria): así no se repite el problema.
+    let crashed = null; try { crashed = localStorage.getItem("ia.loading"); localStorage.removeItem("ia.loading") } catch {}
+    if (crashed && model(crashed)) showError(`La última vez, el modelo ${model(crashed).name} no terminó de cargar; puede que a este equipo le falte memoria. Prueba con uno más pequeño.`);
+    else if (S.set.model && S.cached[S.set.model]) loadModel(S.set.model);
+  } catch (e) { console.error(e) }
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+WebLLM 0.2.89 (https://github.com/mlc-ai/web-llm), licencia Apache-2.0: ver web-llm.LICENSE.txt.
+Hanken Grotesk (fonts/), licencia SIL Open Font License 1.1.
