@@ -39,6 +39,28 @@ python3 -m http.server 8000
 La página revisa el equipo y marca la recomendada. Cada modelo se descarga **una sola vez**; después abre en segundos y
 funciona **sin internet** (también en modo avión). Se puede instalar como app desde el menú del navegador.
 
+## Imágenes y videos
+
+Junto a la caja de texto hay tres botones: **Chat**, **Imagen** y **Video**.
+
+- **Imagen**: describe lo que quieres ver y la IA lo dibuja en tu equipo (512 × 512 píxeles), en uno o dos segundos con una
+  buena tarjeta gráfica. «Otra versión» dibuja una variante. Cada imagen se descarga en PNG.
+- **Video**: describe el tema. La IA de chat escribe 4 a 6 escenas con sus textos, el motor dibuja cada escena y la página
+  las anima (acercamientos, transiciones y textos) en un video vertical, cuadrado u horizontal de unos 15 segundos, que se
+  descarga en MP4 (o WebM según el navegador). Son videos animados a partir de imágenes, no grabaciones con movimiento
+  real.
+- La primera vez se descarga el **motor de imágenes** (2,5 GB), que necesita unos 3 GB más de memoria gráfica y una
+  tarjeta gráfica con WebGPU (Chrome o Edge actualizados en un computador). En equipos sin eso, la página lo indica y
+  no ofrece la descarga.
+- Con un modelo de chat cargado, la IA traduce y mejora tu descripción antes de dibujar. Sin él, escribe la descripción
+  en inglés para mejores resultados.
+- Las imágenes y videos se guardan en el navegador, con sus conversaciones.
+
+El motor es **SD-Turbo** de Stability AI (Powered by Stability AI), bajo la *Stability AI Community License*: el uso
+personal es libre, y el uso comercial (por ejemplo, para publicidad de una marca) también, siempre que el negocio facture
+menos de 1 millón de dólares al año y se registre gratis en https://stability.ai/community-license. Ver
+`lib/STABILITY-AI-NOTICE.txt`.
+
 ## Qué hace
 
 - Conversa, escribe, resume, traduce, explica, hace planes y tablas, y programa (con bloques de código y botón Copiar).
@@ -71,10 +93,13 @@ funciona **sin internet** (también en modo avión). Se puede instalar como app 
 
 ```
 index.html             La app completa (diseño y código)
+imagen.js              Motor de imágenes: tokenizador y generación con SD-Turbo
+media.js               Descarga del motor, guardado de imágenes y armado de videos
 worker.js              Corre el modelo en segundo plano para que la página no se congele
 sw.js                  Guarda la página para que abra sin internet
 manifest.webmanifest   Datos para instalarla como app
 icon*.png, icon.svg    Íconos
 lib/web-llm.js         Motor WebLLM 0.2.89 (Apache 2.0), incluido para no depender de otros sitios
+lib/ort.*              ONNX Runtime Web 1.31.1 (MIT), para el motor de imágenes
 fonts/                 Tipografía Hanken Grotesk (OFL)
 ```

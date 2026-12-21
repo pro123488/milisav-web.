@@ -14,6 +14,7 @@
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 :root{color-scheme:dark;--bg:#0a2540;--bg2:#0e2d4d;--bg3:#13375c;--line:#21486f;--ink:#fff;--mute:#a8c3dc;--sky:#8fd3ff;--pink:#ff5c8a;--r:14px;--font:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -188,6 +189,34 @@ dialog::backdrop{background:#020b16cc}
 #toast.on{opacity:1}
 #scrim{display:none}
 
+/* Imágenes y videos */
+.modes{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.modes button{border:0;background:none;color:var(--mute);border-radius:999px;padding:0 12px;min-height:36px;font-size:14px;font-weight:600}
+.modes button[aria-pressed=true]{background:var(--sky);color:#06223a}
+#fmt{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:0 10px;min-height:38px;font-size:14px;color:var(--mute)}
+.tools{flex-wrap:wrap}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;max-width:700px}
+.shots figure{margin:0;position:relative}
+.shots img{width:100%;aspect-ratio:1;border-radius:14px;display:block;background:var(--bg2);object-fit:cover}
+.shots .dl{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border-radius:10px;border:0;background:#0a2540cc;color:#fff;display:grid;place-items:center}
+.shots .dl:hover{background:var(--pink);color:#2a0612}
+.ph{aspect-ratio:1;border-radius:14px;background:repeating-linear-gradient(135deg,var(--bg2) 0 14px,var(--bg3) 14px 28px);display:grid;place-items:center;color:var(--mute);font-size:14px;padding:12px;text-align:center;max-height:60vh}
+.used{font-size:13px;color:var(--dim);margin:8px 0 0;max-width:700px}
+.vt{font-weight:600;margin:0 0 8px}
+.player{display:inline-flex;flex-direction:column;max-width:100%;gap:8px}
+.player canvas{display:block;max-width:100%;max-height:min(70vh,720px);width:auto;height:auto;border-radius:14px;background:#000}
+.pctl{display:flex;align-items:center;gap:10px}
+.pbtn{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
+.pbtn:disabled{opacity:.4}
+.track{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden;cursor:pointer}
+.track i{display:block;height:100%;background:var(--pink);width:0}
+.ptime{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cards.one{grid-template-columns:minmax(0,420px);margin:0 0 22px}
+.card .warn{color:#ffd0dc}
+.card .credit{font-size:12px;color:var(--dim);margin:0}
+.greet .card p{margin:0}
+.ihead{margin:26px 0 0;font-size:18px}
+
 @media (max-width:820px){
   #app{grid-template-columns:minmax(0,1fr)}
   #side{position:fixed;inset:0 auto 0 0;width:min(300px,85vw);z-index:5;transform:translateX(-102%);transition:transform .2s}
@@ -226,9 +255,11 @@ dialog::backdrop{background:#020b16cc}
         <div id="chips"></div>
         <textarea id="input" rows="1" placeholder="Escribe tu mensaje…" aria-label="Mensaje"></textarea>
         <div class="tools">
+          <div class="modes" role="group" aria-label="Qué quieres hacer"><button type="button" data-mode="chat" aria-pressed="true">Chat</button><button type="button" data-mode="image" aria-pressed="false">Imagen</button><button type="button" data-mode="video" aria-pressed="false">Video</button></div>
           <button class="icon" type="button" id="attach" aria-label="Adjuntar archivo de texto" title="Adjuntar archivo de texto (.txt, .md, .csv, código…)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button>
           <input type="file" id="file" multiple hidden accept=".txt,.md,.markdown,.csv,.tsv,.json,.xml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.cs,.go,.rs,.rb,.php,.swift,.kt,.sql,.sh,.yml,.yaml,.toml,.ini,.log,.srt,.vtt,.tex,text/*">
           <button id="think" type="button" aria-pressed="false" title="La IA razona paso a paso antes de responder: más lenta, pero mejor en problemas difíciles"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg>Pensar a fondo</button>
+          <select id="fmt" aria-label="Formato del video" hidden><option value="9:16">Vertical 9:16</option><option value="1:1">Cuadrado 1:1</option><option value="16:9">Horizontal 16:9</option></select>
           <button id="send" type="submit" aria-label="Enviar" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
         </div>
       </div>
@@ -242,6 +273,8 @@ dialog::backdrop{background:#020b16cc}
     <header><h2 id="mTitle">Elige el cerebro de tu IA</h2><button class="icon" type="button" data-close aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <p class="sub">Más grande es más inteligente, pero pide más memoria y tarda más en descargar. Cada modelo se descarga una sola vez y queda guardado en este navegador.</p>
     <div id="mCards"></div>
+    <h3 class="ihead">Imágenes y videos</h3>
+    <div id="iCard"></div>
   </div>
 </dialog>
 
@@ -310,11 +343,13 @@ const SUGS = [
 /* ---------- Estado guardado en este navegador ---------- */
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const S = {
-  set: Object.assign({ model: null, persona: "", temp: 0.7, max: 1536, think: false }, load("ia.settings.v1", {})),
+  set: Object.assign({ model: null, persona: "", temp: 0.7, max: 1536, think: false, mode: "chat", fmt: "9:16" }, load("ia.settings.v1", {})),
   chats: load("ia.chats.v1", []),
   cur: null, engine: null, worker: null, wl: null, gpu: null, f16: true,
   ready: null, loading: null, busy: false, cached: {}, pending: [],
+  mode: "chat", img: { ready: false, loading: null, engine: null, cached: false },
 };
+S.mode = ["chat", "image", "video"].includes(S.set.mode) ? S.set.mode : "chat";
 S.cur = S.chats[0]?.id ?? null;
 const saveSet = () => { try { localStorage.setItem("ia.settings.v1", JSON.stringify(S.set)) } catch {} };
 function saveChats() {
@@ -328,6 +363,8 @@ const chat = () => S.chats.find(c => c.id === S.cur);
 const model = k => MODELS.find(m => m.key === k);
 const modelId = m => `${m.base}-${S.f16 ? "q4f16_1" : "q4f32_1"}-MLC`;
 const lib = () => (S.wl ??= import("./lib/web-llm.js"));
+const mediaLib = () => (S.ml ??= import("./media.js"));
+const ENGINE_GB = 2.51;
 
 let toastT;
 function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2600) }
@@ -442,6 +479,7 @@ function welcomeHTML() {
     ${deviceHTML()}
   </div>
   <div class="strip">
+    <div><h4>Crea imágenes y videos</h4><p>Toca «Imagen» o «Video» junto a la caja de texto. También se hacen en este equipo.</p></div>
     <div><h4>Se descarga una sola vez</h4><p>Eliges un modelo y queda guardado en el navegador. Las siguientes veces abre en segundos.</p></div>
     <div><h4>Funciona sin internet</h4><p>Después de la primera descarga puedes usarla en modo avión. Instálala como app desde el menú.</p></div>
     <div><h4>Privada de verdad</h4><p>No hay servidor que lea lo que escribes. Todo se procesa y se guarda en este equipo.</p></div>
@@ -452,11 +490,76 @@ function greetHTML() {
   return `<div class="wrap"><div class="greet"><h1>¿En qué te ayudo?</h1><p>Modelo ${m.name} listo. Escribe lo que quieras o prueba una idea:</p>
     <div class="sugs">${SUGS.map((s, i) => `<button type="button" data-sug="${i}"><b>${s[0]}</b><span>${s[1]}</span></button>`).join("")}</div></div></div>`;
 }
+const IMG_SUGS = [
+  ["Gato con hoodie", "un gato con un hoodie rojo, foto de estudio", "Un gato con un hoodie rojo, foto de estudio con luz suave"],
+  ["Foto de producto", "hoodie negro en una calle con luces de neón", "Un hoodie negro con capucha en un maniquí, en una calle de ciudad con luces de neón de noche, foto profesional"],
+  ["Paisaje", "montañas y un lago al amanecer, pintura al óleo", "Montañas con un lago al amanecer, estilo pintura al óleo, colores cálidos"],
+  ["Ilustración", "un astronauta en un jardín de flores, estilo acuarela", "Un astronauta sentado en un jardín de flores gigantes, ilustración estilo acuarela"],
+];
+const VID_SUGS = [
+  ["Promo de hoodies", "video para Instagram de una marca de ropa urbana", "Un video para Instagram que promocione una nueva colección de hoodies de una marca de ropa urbana juvenil"],
+  ["Viaje", "un día de playa en el Caribe", "Un video corto de un día de playa en el Caribe, del amanecer al atardecer"],
+  ["Receta", "cómo preparar arepas, paso a paso", "Un video corto que muestre cómo preparar arepas paso a paso"],
+  ["Motivación", "frases para empezar la semana con energía", "Un video motivacional con frases para empezar la semana con energía"],
+];
+const DL_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+const AR = { "9:16": "9 / 16", "1:1": "1 / 1", "16:9": "16 / 9" };
+// El motor de imágenes necesita WebGPU con números de 16 bits («shader-f16»): sin eso no cabe en la memoria del navegador.
+const imgOK = () => !!(S.gpu?.ok && S.gpu.f16 && !S.gpu.fallback);
+function engineCardHTML() {
+  const I = S.img, g = S.gpu, no = g && !imgOK();
+  const label = I.ready ? "Listo" : I.loading ? "Cargando…" : no ? "No compatible" : I.cached ? "Usar" : `Descargar ${gb(ENGINE_GB)}`;
+  return `<div class="card${I.ready ? " on" : ""}">
+    ${I.cached && !I.ready ? '<span class="tag dl">Ya descargado</span>' : ""}
+    <h3>Motor de imágenes <span>SD-Turbo · 512 × 512</span></h3>
+    <p>Dibuja una imagen en segundos y, con varias, arma videos animados con textos. Todo en este equipo.</p>
+    <p class="meta">Descarga ${gb(ENGINE_GB)} · usa unos 3 GB de memoria gráfica, además del modelo de chat</p>
+    ${no ? '<p class="meta warn">Este equipo o navegador no es compatible con el motor de imágenes. Necesita una tarjeta gráfica moderna con WebGPU: usa Chrome o Edge actualizados en un computador.</p>' : ""}
+    ${I.loading ? `<p class="prog" data-iprog>${esc(I.loading.text)}</p>` : ""}
+    <button type="button" data-loadimg${I.ready || I.loading || no ? " disabled" : ""}>${label}</button>
+    <p class="credit">Powered by Stability AI</p>
+  </div>`;
+}
+function mediaGreetHTML() {
+  const v = S.mode === "video", list = v ? VID_SUGS : IMG_SUGS;
+  const tip = v
+    ? (S.ready ? "La IA escribe las escenas, dibuja cada una y las anima con textos." : "Carga también un modelo de chat para que la IA escriba las escenas y los textos.")
+    : (S.ready ? "Descríbela en español: la IA la traduce y la mejora antes de dibujar." : "Descríbela con detalle. Funciona mejor en inglés, o carga un modelo de chat para que la IA traduzca y mejore tu descripción.");
+  return `<div class="wrap"><div class="greet"><h1>${v ? "¿Qué video creamos?" : "¿Qué imagen creamos?"}</h1><p>${tip}</p>
+    ${S.img.ready ? "" : `<div class="cards one">${engineCardHTML()}</div>`}
+    <div class="sugs">${list.map((x, i) => `<button type="button" data-msug="${i}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join("")}</div></div></div>`;
+}
+function mediaHTML(m, i, live) {
+  let html = "";
+  if (m.kind === "image") {
+    html = `<div class="shots">${(m.shots || []).map(x => `<figure><img data-img="${esc(x.id)}" alt="${esc(m.prompt)}"><button class="dl" type="button" data-dlimg="${esc(x.id)}" aria-label="Descargar imagen">${DL_ICON}</button></figure>`).join("")}${live ? `<div class="ph">${esc(m.status || "Dibujando…")}</div>` : ""}</div>`;
+  } else {
+    const done = (m.scenes || []).filter(x => x.id);
+    if (live) html = `<div class="shots">${done.map(x => `<figure><img data-img="${esc(x.id)}" alt=""></figure>`).join("")}<div class="ph">${esc(m.status || "Preparando…")}</div></div>`;
+    else if (done.length) html = `<div data-player="${esc(S.cur + ":" + i)}"><div class="ph" style="aspect-ratio:${AR[m.format] || AR["9:16"]};width:min(100%,360px)">Cargando video…</div></div>`;
+  }
+  const title = m.kind === "video" && m.title ? `<p class="vt">${esc(m.title)}</p>` : "";
+  const used = m.en && m.en !== m.prompt ? `<p class="used">Descripción usada: ${esc(m.en)}</p>` : "";
+  return title + html + used;
+}
+function mediaActs(m, i) {
+  const last = i === chat().messages.length - 1, I = S.img;
+  if (m.kind === "image") return `<div class="acts">
+      ${I.ready && (m.shots || []).length < 6 ? `<button type="button" data-act="variant" data-i="${i}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>${m.shots?.length ? "Otra versión" : "Reintentar"}</button>` : ""}
+      ${m.secs ? `<small>${m.secs.toLocaleString("es", { maximumFractionDigits: 1 })} s · SD-Turbo</small>` : ""}
+    </div>`;
+  const ok = (m.scenes || []).some(x => x.id);
+  return `<div class="acts">
+      ${ok && recorded.has(S.cur + ":" + i) ? `<button type="button" data-act="save" data-i="${i}">${DL_ICON}Guardar ${recorded.get(S.cur + ":" + i).ext.toUpperCase()}</button>` : ok ? `<button type="button" data-act="record" data-i="${i}">${DL_ICON}Descargar video</button>` : ""}
+      ${I.ready && last ? `<button type="button" data-act="again" data-i="${i}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Rehacer video</button>` : ""}
+    </div>`;
+}
 function thinkHTML(m, live) {
   if (!m.think) return "";
   return `<details class="think"${live ? " open" : ""}><summary>${live ? "Pensando…" : "Ver cómo lo pensó"}</summary><div>${esc(m.think)}</div></details>`;
 }
 function aiHTML(m, i, live) {
+  if (m.kind) return `${mediaHTML(m, i, live)}${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${live ? "" : mediaActs(m, i)}`;
   const body = m.content ? md(m.content) : (live && !m.think ? '<span class="dots"><i></i><i></i><i></i></span>' : "");
   const last = i === chat().messages.length - 1;
   const acts = !live ? `<div class="acts">
@@ -475,7 +578,9 @@ function msgsHTML(c) {
 function paintLog() {
   const c = chat(), log = $("#log");
   if (c && c.messages.length) log.innerHTML = msgsHTML(c);
+  else if (S.mode !== "chat") log.innerHTML = mediaGreetHTML();
   else log.innerHTML = S.ready ? greetHTML() : welcomeHTML();
+  mountMedia();
 }
 function paintSide() {
   const list = [...S.chats].sort((a, b) => b.updated - a.updated);
@@ -485,9 +590,10 @@ function paintSide() {
 function paintTop() {
   const m = model(S.ready);
   $("#modelName").textContent = S.loading ? model(S.loading.key).name : m ? m.name : "Elegir modelo";
-  $("#dot").className = "dot" + (S.loading || S.busy ? " busy" : m ? " ok" : "");
-  $("#status").textContent = S.loading ? S.loading.text : S.busy ? "Escribiendo…" : m ? "Lista · funciona en este equipo" : S.gpu && !S.gpu.ok ? "Este navegador no es compatible" : "";
-  $("#bar i").style.width = S.loading ? Math.round(S.loading.p * 100) + "%" : "0";
+  const IL = S.img.loading;
+  $("#dot").className = "dot" + (S.loading || IL || S.busy ? " busy" : m ? " ok" : "");
+  $("#status").textContent = S.loading ? S.loading.text : IL ? IL.text : S.busy ? (S.busyKind ? "Creando…" : "Escribiendo…") : m ? "Lista · funciona en este equipo" : S.gpu && !S.gpu.ok ? "Este navegador no es compatible" : "";
+  $("#bar i").style.width = S.loading ? Math.round(S.loading.p * 100) + "%" : IL ? Math.round(IL.p * 100) + "%" : "0";
 }
 function paintComposer() {
   const send = $("#send");
@@ -496,16 +602,78 @@ function paintComposer() {
   send.innerHTML = S.busy
     ? '<svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>'
     : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
-  send.disabled = !S.busy && (!S.ready || (!$("#input").value.trim() && !S.pending.length));
+  const media = S.mode !== "chat";
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === S.mode);
+  $("#attach").hidden = media; $("#think").hidden = media; $("#fmt").hidden = S.mode !== "video";
+  $("#fmt").value = S.set.fmt;
+  $("#input").placeholder = S.mode === "image" ? "Describe la imagen que quieres crear…" : S.mode === "video" ? "Describe el video: tema, mensaje y estilo…" : "Escribe tu mensaje…";
+  send.disabled = !S.busy && (media ? !S.img.ready || !$("#input").value.trim() : !S.ready || (!$("#input").value.trim() && !S.pending.length));
   $("#think").setAttribute("aria-pressed", S.set.think);
   $("#chips").innerHTML = S.pending.map((f, i) => `<span class="file">${esc(f.name)}<button type="button" data-unfile="${i}" aria-label="Quitar ${esc(f.name)}">✕</button></span>`).join("");
   const hint = $("#hint");
-  if (!S.ready && !S.loading) hint.innerHTML = 'Para conversar, primero <button type="button" data-models>elige un modelo</button>.';
+  if (media) {
+    if (S.gpu && !imgOK()) hint.textContent = "Este equipo no es compatible con el motor de imágenes (necesita una tarjeta gráfica con WebGPU).";
+    else if (!S.img.ready && !S.img.loading) hint.innerHTML = `Para crear, primero <button type="button" data-loadimg>prepara el motor de imágenes</button>${S.img.cached ? "" : ` (${gb(ENGINE_GB)})`}.`;
+    else if (S.img.loading) hint.textContent = "Preparando el motor de imágenes… puedes ir escribiendo.";
+    else hint.textContent = S.ready ? "Se crea en este equipo. Powered by Stability AI." : "Consejo: carga un modelo de chat para que la IA mejore tu descripción. Powered by Stability AI.";
+  }
+  else if (!S.ready && !S.loading) hint.innerHTML = 'Para conversar, primero <button type="button" data-models>elige un modelo</button>.';
   else if (S.loading) hint.textContent = "Preparando la IA… puedes ir escribiendo.";
   else hint.textContent = "La IA puede equivocarse. Revisa los datos importantes.";
 }
 function paint() { paintSide(); paintTop(); paintLog(); paintComposer(); paintModelsDlg(); }
-function paintModelsDlg() { if ($("#models").open) $("#mCards").innerHTML = cardsHTML() }
+function paintModelsDlg() { if ($("#models").open) { $("#mCards").innerHTML = cardsHTML(); $("#iCard").innerHTML = `<div class="cards one">${engineCardHTML()}</div>` } }
+function openModels() { document.body.classList.remove("side"); $("#mCards").innerHTML = cardsHTML(); $("#iCard").innerHTML = `<div class="cards one">${engineCardHTML()}</div>`; $("#models").showModal() }
+
+/* ---------- Mostrar imágenes y videos guardados ---------- */
+const urls = new Map(), players = new Map(), building = new Map();
+async function urlFor(id) {
+  if (urls.has(id)) return urls.get(id);
+  const b = await (await mediaLib()).getBlob(id).catch(() => null);
+  if (!b) return null;
+  const u = URL.createObjectURL(b); urls.set(id, u); return u;
+}
+function buildPlayer(key) {
+  if (players.has(key)) return Promise.resolve(players.get(key));
+  if (building.has(key)) return building.get(key);
+  const job = (async () => {
+    const [cid, i] = key.split(":");
+    const m = S.chats.find(c => c.id === cid)?.messages[+i];
+    if (!m?.scenes?.length) return null;
+    const M = await mediaLib(), frames = [];
+    for (const x of m.scenes) {
+      if (!x.id) continue;
+      const b = await M.getBlob(x.id).catch(() => null);
+      if (b) frames.push({ bitmap: await createImageBitmap(b), caption: x.caption });
+    }
+    if (!frames.length) return null;
+    try { await Promise.all([document.fonts.load('700 40px "Hanken Grotesk"'), document.fonts.load('300 40px "Hanken Grotesk"'), document.fonts.load('600 20px "Hanken Grotesk"')]) } catch { }
+    const p = M.createPlayer({ frames, title: m.title, format: m.format });
+    players.set(key, p);
+    return p;
+  })();
+  building.set(key, job);
+  job.finally(() => building.delete(key));
+  return job;
+}
+function disposePlayers(prefix) { for (const [k, p] of players) if (k.startsWith(prefix)) { p.destroy(); players.delete(k) } }
+function mountMedia() {
+  for (const img of document.querySelectorAll("img[data-img]")) {
+    if (img.getAttribute("src")) continue;
+    const id = img.dataset.img;
+    if (urls.has(id)) img.src = urls.get(id);
+    else urlFor(id).then(u => { if (u) img.src = u; else img.replaceWith(Object.assign(document.createElement("div"), { className: "ph", textContent: "Esta imagen ya no está guardada en este navegador." })) });
+  }
+  for (const box of document.querySelectorAll("[data-player]")) {
+    const key = box.dataset.player;
+    buildPlayer(key).then(p => {
+      const now = document.querySelector(`[data-player="${CSS.escape(key)}"]`);
+      if (!now) return;
+      if (p) { if (p.el.parentNode !== now) now.replaceChildren(p.el) }
+      else now.innerHTML = '<div class="ph">Las imágenes de este video ya no están guardadas en este navegador.</div>';
+    });
+  }
+}
 const atBottom = () => { const l = $("#log"); return l.scrollHeight - l.scrollTop - l.clientHeight < 120 };
 const toBottom = () => { const l = $("#log"); l.scrollTop = l.scrollHeight };
 
@@ -522,6 +690,7 @@ const GPU_LOST = /device.*lost|Instance reference|already been disposed|Instance
 function friendly(e) {
   const t = String(e?.message || e);
   if (GPU_LOST.test(t)) return "La tarjeta gráfica se detuvo, casi siempre porque le faltó memoria. Cierra otras pestañas o elige un modelo más pequeño.";
+  if (t === "STOP") return "Lo detuviste.";
   if (t === "ESPACIO") return "No hay espacio suficiente en este equipo para descargar ese modelo. Libera espacio o elige uno más pequeño.";
   if (/quota|QuotaExceeded/i.test(t)) return "El navegador no dejó guardar el modelo por falta de espacio. Libera espacio o elige uno más pequeño.";
   if (/device.*lost|out of memory|OOM|allocat|exceeds|maxBufferSize|maxStorageBufferBindingSize/i.test(t)) return "A la tarjeta gráfica no le alcanzó la memoria. Cierra otras pestañas o elige un modelo más pequeño (Rápida o Ligera).";
@@ -606,8 +775,8 @@ function buildPrompt(c, upto, shrink = 1) {
   const out = []; let used = 0, cut = false;
   for (let i = upto - 1; i >= 0; i--) {
     const m = c.messages[i];
-    if (m.role === "assistant" && !m.content) continue;
-    let text = m.role === "user" ? fullText(m) : m.content;
+    if (m.role === "assistant" && !m.content && !m.kind) continue;
+    let text = m.role === "user" ? fullText(m) : m.kind ? `(Aquí creé ${m.kind === "image" ? "una imagen" : "un video"} a partir de: «${m.prompt}».)` : m.content;
     let t = Math.ceil(text.length / CH);
     if (used + t > budget) {
       if (out.length) break;
@@ -627,6 +796,17 @@ function newChat() {
 }
 async function send() {
   const input = $("#input"), text = input.value.trim();
+  if (S.mode !== "chat") {
+    if (S.busy || !text) return;
+    if (!S.img.ready) { toast("Primero prepara el motor de imágenes."); loadImageEngine(); return }
+    const c = chat() || newChat();
+    if (!c.messages.length) c.title = text.replace(/\s+/g, " ").slice(0, 60);
+    c.messages.push({ role: "user", content: text });
+    const a = S.mode === "image" ? { role: "assistant", kind: "image", prompt: text, shots: [] } : { role: "assistant", kind: "video", prompt: text, format: S.set.fmt, scenes: [] };
+    c.messages.push(a);
+    input.value = ""; grow();
+    return a.kind === "image" ? makeImage(c, a) : makeVideo(c, a);
+  }
   if (S.busy || !S.ready || (!text && !S.pending.length)) return;
   const c = chat() || newChat();
   if (!c.messages.length) c.title = (text || S.pending[0].name).replace(/\s+/g, " ").slice(0, 60);
@@ -645,6 +825,7 @@ function paintLive(c) {
     const stick = atBottom();
     const open = el.querySelector(".think")?.open;
     el.innerHTML = aiHTML(c.messages[i], i, true);
+    mountMedia();
     const d = el.querySelector(".think"); if (d && open === false) d.open = false;
     if (stick) toBottom();
   });
@@ -690,6 +871,155 @@ async function generate(c) {
 }
 function stop() { S.stopped = true; try { S.engine?.interruptGenerate() } catch {} }
 
+/* ---------- Crear imágenes y videos ---------- */
+const newMediaId = () => "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+async function loadImageEngine() {
+  const I = S.img;
+  if (I.ready || I.loading) return;
+  if (S.gpu && !imgOK()) { toast("Este equipo no es compatible con el motor de imágenes: necesita Chrome o Edge con una tarjeta gráfica moderna."); return }
+  I.loading = { p: 0, text: "Preparando el motor de imágenes…" };
+  paint();
+  try {
+    const M = await mediaLib();
+    try { await navigator.storage?.persist?.() } catch { }
+    if (!(await M.engineCached())) {
+      const est = await navigator.storage?.estimate?.().catch(() => null);
+      if (est?.quota && est.quota - (est.usage || 0) < 2.7e9) throw new Error("ESPACIO");
+    }
+    I.engine = await M.loadEngine({
+      useGPU: true,
+      onProgress: ({ p, phase }) => {
+        if (!I.loading) return;
+        I.loading.p = p;
+        I.loading.text = phase === "descarga" ? `Descargando el motor de imágenes: ${gb(p * ENGINE_GB)} de ${gb(ENGINE_GB)} (${Math.floor(p * 100)} %)`
+          : phase === "cache" ? `Cargando el motor de imágenes (${Math.floor(p * 100)} %)` : "Preparando la tarjeta gráfica para dibujar…";
+        paintTop();
+        for (const e of document.querySelectorAll("[data-iprog]")) e.textContent = I.loading.text;
+      },
+    });
+    I.ready = true; I.cached = true;
+    toast("Motor de imágenes listo");
+    $("#input").focus();
+  } catch (e) {
+    console.error(e);
+    I.engine = null;
+    const t = /allocat|memory|OOM|Out of memory/i.test(String(e?.message || e)) && !GPU_LOST.test(String(e?.message || e))
+      ? "No alcanzó la memoria para el motor de imágenes. Cierra otras pestañas o apps y vuelve a intentarlo; si usas un modelo de chat grande, prueba con uno más pequeño."
+      : friendly(e);
+    toast(t); showError(t);
+  } finally {
+    I.loading = null;
+    paint();
+  }
+}
+async function enhance(text) {
+  if (!S.ready || !S.engine) return text;
+  try {
+    const r = await S.engine.chat.completions.create({
+      messages: [
+        { role: "system", content: "You write prompts for an AI image generator (Stable Diffusion). Rewrite the user's request as ONE English prompt of 15 to 45 words: main subject first, then setting, style, lighting and composition, plus quality words such as 'highly detailed'. Output only the prompt." },
+        { role: "user", content: text },
+      ],
+      temperature: 0.4, max_tokens: 120, extra_body: { enable_thinking: false },
+    });
+    const out = split(r.choices?.[0]?.message?.content || "").content.replace(/^["'«“]+|["'»”]+$/g, "").replace(/\s+/g, " ").trim();
+    return out.length > 8 ? out.slice(0, 400) : text;
+  } catch (e) { console.error(e); return text }
+}
+async function writeScript(text) {
+  const fallback = () => {
+    const shots = ["wide establishing shot", "close-up detail shot", "dynamic angle, dramatic lighting", "clean composition, soft light"];
+    const parts = text.split(/(?<=[.!?])\s+|,\s+/).map(x => x.trim()).filter(Boolean);
+    return { title: text.slice(0, 50), scenes: shots.map((x, k) => ({ caption: (parts[k] || "").slice(0, 60), en: `${text}, ${x}, highly detailed` })) };
+  };
+  if (!S.ready || !S.engine) return fallback();
+  const schema = { type: "object", properties: { title: { type: "string" }, scenes: { type: "array", minItems: 4, maxItems: 6, items: { type: "object", properties: { caption: { type: "string" }, prompt: { type: "string" } }, required: ["caption", "prompt"] } } }, required: ["title", "scenes"] };
+  try {
+    const r = await S.engine.chat.completions.create({
+      messages: [
+        { role: "system", content: "Eres guionista de videos cortos para redes sociales. Escribe el guion de un video de 4 a 6 escenas sobre lo que pide el usuario. En cada escena, «caption» es el texto en español que aparece en pantalla: máximo 8 palabras, claro y atractivo. «prompt» es la imagen de esa escena descrita EN INGLÉS para un generador de imágenes, de 15 a 40 palabras (sujeto, lugar, estilo, luz), con el mismo estilo visual en todas las escenas y sin texto escrito dentro de la imagen. «title» es un título corto en español. Responde solo con el JSON." },
+        { role: "user", content: text },
+      ],
+      temperature: 0.7, max_tokens: 900, extra_body: { enable_thinking: false },
+      response_format: { type: "json_object", schema: JSON.stringify(schema) },
+    });
+    const j = JSON.parse(split(r.choices?.[0]?.message?.content || "").content);
+    const scenes = (Array.isArray(j.scenes) ? j.scenes : []).slice(0, 6)
+      .map(x => ({ caption: String(x?.caption || "").trim().slice(0, 70), en: String(x?.prompt || "").trim().slice(0, 400) }))
+      .filter(x => x.en);
+    if (scenes.length < 2) return fallback();
+    return { title: String(j.title || "").trim().slice(0, 60) || text.slice(0, 50), scenes };
+  } catch (e) { console.error(e); return fallback() }
+}
+async function makeImage(c, a) {
+  S.busy = true; S.busyKind = "image"; S.stopped = false; a.error = ""; delete a.note;
+  a.status = S.ready && !a.en ? "Mejorando la descripción…" : "Dibujando…";
+  c.updated = Date.now();
+  paint(); toBottom();
+  try {
+    if (!a.en) a.en = await enhance(a.prompt);
+    if (S.stopped) throw new Error("STOP");
+    a.status = "Dibujando…";
+    paintLive(c);
+    const t0 = performance.now(), seed = (Math.random() * 2 ** 31) | 0;
+    const blob = await S.img.engine.image(a.en, seed);
+    const id = newMediaId();
+    await (await mediaLib()).putBlob(id, blob);
+    urls.set(id, URL.createObjectURL(blob));
+    a.shots = [...(a.shots || []), { id, seed }];
+    a.secs = (performance.now() - t0) / 1000;
+  } catch (e) {
+    console.error(e);
+    if (e?.message === "STOP") a.note = "Lo detuviste."; else a.error = friendly(e);
+  }
+  delete a.status;
+  S.busy = false; S.busyKind = null; c.updated = Date.now();
+  saveChats(); paint(); if (atBottom()) toBottom();
+}
+async function makeVideo(c, a) {
+  const i = c.messages.indexOf(a), M = await mediaLib();
+  disposePlayers(`${c.id}:${i}`);
+  recorded.delete(`${c.id}:${i}`);
+  const old = (a.scenes || []).map(x => x.id).filter(Boolean);
+  if (old.length) M.delBlobs(old).catch(() => { });
+  Object.assign(a, { scenes: [], title: "", error: "" }); delete a.note;
+  S.busy = true; S.busyKind = "video"; S.stopped = false;
+  a.status = S.ready ? "Escribiendo las escenas…" : "Preparando las escenas…";
+  c.updated = Date.now();
+  paint(); toBottom();
+  try {
+    const script = await writeScript(a.prompt);
+    a.title = script.title; a.scenes = script.scenes;
+    for (let k = 0; k < a.scenes.length; k++) {
+      if (S.stopped) throw new Error("STOP");
+      a.status = `Dibujando la escena ${k + 1} de ${a.scenes.length}…`;
+      paintLive(c);
+      const x = a.scenes[k], seed = (Math.random() * 2 ** 31) | 0;
+      const blob = await S.img.engine.image(x.en, seed);
+      x.id = newMediaId(); x.seed = seed;
+      await M.putBlob(x.id, blob);
+      urls.set(x.id, URL.createObjectURL(blob));
+    }
+  } catch (e) {
+    console.error(e);
+    if (e?.message === "STOP") a.note = "Detuviste el video: se muestran las escenas que alcanzó a dibujar."; else a.error = friendly(e);
+    a.scenes = (a.scenes || []).filter(x => x.id);
+  }
+  delete a.status;
+  S.busy = false; S.busyKind = null; c.updated = Date.now();
+  saveChats(); paint(); if (atBottom()) toBottom();
+}
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name; a.hidden = true;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const recorded = new Map(); // videos ya grabados en esta visita, para guardarlos otra vez sin regrabar
+// Nombres de archivo sin tildes ni símbolos: algunos navegadores ignoran el nombre si los lleva.
+const fileName = t => String(t || "milisav-ia").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").slice(0, 40).trim() || "milisav-ia";
+
 /* ---------- Archivos adjuntos (texto) ---------- */
 async function addFiles(files) {
   for (const f of files) {
@@ -712,8 +1042,10 @@ async function paintModelList() {
       const id = `${m.base}-${q}-MLC`;
       if (await wl.hasModelInCache(id).catch(() => false)) rows.push({ m, id });
     }
-    box.innerHTML = rows.length ? rows.map(r => `<div><span>${r.m.name} · ${gb(r.m.gb)}</span><button class="btn danger" type="button" data-rm="${r.id}" data-key="${r.m.key}">Borrar</button></div>`).join("")
-      : "<p>Todavía no hay modelos descargados.</p>";
+    const img = await (await mediaLib()).engineCached();
+    const list = rows.map(r => `<div><span>${r.m.name} · ${gb(r.m.gb)}</span><button class="btn danger" type="button" data-rm="${r.id}" data-key="${r.m.key}">Borrar</button></div>`);
+    if (img) list.push(`<div><span>Motor de imágenes · ${gb(ENGINE_GB)}</span><button class="btn danger" type="button" data-rmimg>Borrar</button></div>`);
+    box.innerHTML = list.length ? list.join("") : "<p>Todavía no hay modelos descargados.</p>";
   } catch { box.innerHTML = "<p>No se pudo revisar.</p>" }
 }
 function openSettings() {
@@ -737,8 +1069,9 @@ document.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer?
 $("#newChat").addEventListener("click", () => { if (S.busy) return; const c = chat(); if (!c || c.messages.length) newChat(); document.body.classList.remove("side"); paint(); input.focus() });
 $("#menu").addEventListener("click", () => document.body.classList.add("side"));
 $("#scrim").addEventListener("click", () => document.body.classList.remove("side"));
-$("#modelBtn").addEventListener("click", () => { $("#mCards").innerHTML = cardsHTML(); $("#models").showModal() });
-$("#openModels").addEventListener("click", () => { document.body.classList.remove("side"); $("#mCards").innerHTML = cardsHTML(); $("#models").showModal() });
+$("#modelBtn").addEventListener("click", openModels);
+$("#openModels").addEventListener("click", openModels);
+$("#fmt").addEventListener("change", e => { S.set.fmt = e.target.value; saveSet() });
 $("#openSettings").addEventListener("click", () => { document.body.classList.remove("side"); openSettings() });
 for (const d of document.querySelectorAll("dialog")) {
   d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-close]")) d.close() });
@@ -748,7 +1081,7 @@ $("#temp").addEventListener("input", e => { S.set.temp = +e.target.value; saveSe
 $("#maxlen").addEventListener("change", e => { S.set.max = +e.target.value; saveSet() });
 $("#export").addEventListener("click", () => {
   const c = chat(); if (!c?.messages.length) return toast("Esta conversación está vacía.");
-  const txt = `# ${c.title}\n\n` + c.messages.map(m => `**${m.role === "user" ? "Tú" : "Milisav IA"}:**\n\n${m.role === "user" ? fullText(m) : m.content}`).join("\n\n---\n\n");
+  const txt = `# ${c.title}\n\n` + c.messages.map(m => `**${m.role === "user" ? "Tú" : "Milisav IA"}:**\n\n${m.role === "user" ? fullText(m) : m.kind ? `(${m.kind === "image" ? "Imagen" : "Video"} creado: ${m.title || m.prompt})` : m.content}`).join("\n\n---\n\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([txt], { type: "text/markdown" }));
   a.download = c.title.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 40).trim() + ".md";
@@ -758,12 +1091,39 @@ $("#wipe").addEventListener("click", e => {
   const b = e.currentTarget;
   if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Toca otra vez para confirmar"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Borrar todas" }, 4000); return }
   if (S.busy) return;
+  const ids = S.chats.flatMap(mediaIds);
+  if (ids.length) mediaLib().then(M => M.delBlobs(ids)).catch(() => { });
+  disposePlayers("");
   S.chats = []; S.cur = null; saveChats(); b.dataset.sure = ""; b.textContent = "Borrar todas"; paint(); toast("Conversaciones borradas");
 });
+const mediaIds = c => c.messages.flatMap(m => [...(m.shots || []), ...(m.scenes || [])].map(x => x.id)).filter(Boolean);
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.load) return loadModel(t.dataset.load);
-  if (t.dataset.models !== undefined) { $("#mCards").innerHTML = cardsHTML(); return $("#models").showModal() }
+  if (t.dataset.loadimg !== undefined) return loadImageEngine();
+  if (t.dataset.mode) {
+    S.mode = S.set.mode = t.dataset.mode; saveSet(); paint();
+    if (S.mode !== "chat" && S.img.cached && !S.img.ready && imgOK()) loadImageEngine();
+    input.focus(); return;
+  }
+  if (t.dataset.msug) {
+    const x = (S.mode === "video" ? VID_SUGS : IMG_SUGS)[+t.dataset.msug]; input.value = x[2]; grow(); input.focus();
+    if (S.img.ready) send();
+    return;
+  }
+  if (t.dataset.dlimg) {
+    const b = await (await mediaLib()).getBlob(t.dataset.dlimg).catch(() => null);
+    if (b) download(b, `${fileName(chat()?.title)}.png`); else toast("Esa imagen ya no está guardada.");
+    return;
+  }
+  if (t.dataset.rmimg !== undefined) {
+    if (S.busy) return toast("Espera a que termine.");
+    try { await S.img.engine?.release() } catch { }
+    Object.assign(S.img, { ready: false, engine: null, cached: false });
+    await (await mediaLib()).deleteEngine();
+    toast("Motor de imágenes borrado"); paintModelList(); paint(); return;
+  }
+  if (t.dataset.models !== undefined) return openModels();
   if (t.dataset.sug) {
     const s = SUGS[+t.dataset.sug]; input.value = s[2]; grow(); input.focus();
     if (!s[2].endsWith("\n\n")) send();
@@ -772,6 +1132,8 @@ document.addEventListener("click", async e => {
   if (t.dataset.open) { if (S.busy) return toast("Espera a que termine la respuesta o detenla."); S.cur = t.dataset.open; document.body.classList.remove("side"); paint(); toBottom(); return }
   if (t.dataset.del) {
     if (S.busy && t.dataset.del === S.cur) return;
+    const gone = S.chats.find(c => c.id === t.dataset.del);
+    if (gone) { const ids = mediaIds(gone); if (ids.length) mediaLib().then(M => M.delBlobs(ids)).catch(() => { }); disposePlayers(gone.id + ":") }
     S.chats = S.chats.filter(c => c.id !== t.dataset.del);
     if (S.cur === t.dataset.del) S.cur = [...S.chats].sort((a, b) => b.updated - a.updated)[0]?.id ?? null;
     saveChats(); paint(); return;
@@ -791,7 +1153,33 @@ document.addEventListener("click", async e => {
       u.voice = vs.find(v => v.lang.startsWith("es") && v.localService) || vs.find(v => v.lang.startsWith("es")) || null;
       speechSynthesis.speak(u);
     }
-    if (t.dataset.act === "again" && !S.busy && S.ready) generate(c);
+    if (t.dataset.act === "again" && !S.busy) {
+      if (m.kind === "video") { if (S.img.ready) makeVideo(c, m) }
+      else if (m.kind === "image") { if (S.img.ready) makeImage(c, m) }
+      else if (S.ready) generate(c);
+    }
+    if (t.dataset.act === "variant" && !S.busy && S.img.ready) makeImage(c, m);
+    if (t.dataset.act === "save") {
+      const v = recorded.get(`${c.id}:${i}`);
+      if (v) download(v.blob, `${fileName(m.title || c.title)}.${v.ext}`);
+      return;
+    }
+    if (t.dataset.act === "record") {
+      const p = await buildPlayer(`${c.id}:${i}`);
+      if (!p) return toast("Las imágenes de este video ya no están guardadas.");
+      t.disabled = true;
+      toast("Guardando el video: no cambies de pestaña hasta que termine.");
+      try {
+        const { blob, ext } = await p.record(f => { t.textContent = `Guardando… ${Math.round(f * 100)} %` });
+        recorded.set(`${c.id}:${i}`, { blob, ext });
+        download(blob, `${fileName(m.title || c.title)}.${ext}`);
+        toast("Video listo. Si no se descargó, toca «Guardar».");
+      } catch (err) {
+        console.error(err);
+        toast(err?.message === "NOREC" ? "Este navegador no puede guardar videos. Prueba con Chrome o Edge." : "No se pudo guardar el video.");
+      }
+      paint();
+    }
     return;
   }
   if (t.dataset.rm) {
@@ -816,6 +1204,10 @@ paint();
   S.gpu = await detect();
   S.f16 = !!S.gpu.f16;
   paint();
+  mediaLib().then(M => M.engineCached()).then(v => {
+    S.img.cached = v; paint();
+    if (v && S.mode !== "chat" && imgOK()) loadImageEngine();
+  }).catch(e => console.error(e));
   if (!S.gpu.ok) return;
   try {
     const wl = await lib();
