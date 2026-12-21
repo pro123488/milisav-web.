@@ -61,6 +61,23 @@ personal es libre, y el uso comercial (por ejemplo, para publicidad de una marca
 menos de 1 millón de dólares al año y se registre gratis en https://stability.ai/community-license. Ver
 `lib/STABILITY-AI-NOTICE.txt`.
 
+## Aprende de ti
+
+La IA recuerda lo que le cuentas de ti (tu nombre, tu negocio, tus gustos, cómo quieres que te responda) y lo usa en
+las siguientes conversaciones. Cuando aprende algo, lo dice debajo de la respuesta («Aprendí: …»). En **Ajustes → Lo que
+la IA aprendió de ti** puedes ver todo, agregar datos, borrar uno o «Olvidar todo», o apagar el aprendizaje. Se guarda
+solo en tu equipo.
+
+No reentrena el modelo (eso necesitaría un centro de datos): guarda datos y se los recuerda al modelo en cada respuesta,
+como la memoria de los asistentes grandes. Con el modelo Ligera no aprende, porque es muy pequeño para hacerlo bien.
+
+## Ahorro de memoria
+
+Activado por defecto (Ajustes → Ahorro de memoria). Si usas un modelo de chat grande (Potente o Máxima) y pasas a
+**Imagen** o **Video**, la IA cambia sola a Rápida o Ligera (la que tengas descargada) para dejar lugar al motor de
+imágenes, y al volver al **Chat** suelta el motor y recarga tu modelo. Así, en equipos con gráficos integrados, se puede
+usar Potente para conversar y también crear imágenes sin quedarse sin memoria.
+
 ## Qué hace
 
 - Conversa, escribe, resume, traduce, explica, hace planes y tablas, y programa (con bloques de código y botón Copiar).

@@ -215,6 +215,10 @@ dialog::backdrop{background:#020b16cc}
 .card .warn{color:#ffd0dc}
 .card .credit{font-size:12px;color:var(--dim);margin:0}
 .greet .card p{margin:0}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400!important;color:var(--mute);font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--pink);flex:none}
+.txt{flex:1;min-width:0;min-height:44px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px}
+.learned button{background:none;border:0;color:var(--sky);text-decoration:underline;padding:0;font-size:13px}
 .ihead{margin:26px 0 0;font-size:18px}
 
 @media (max-width:820px){
@@ -295,6 +299,18 @@ dialog::backdrop{background:#020b16cc}
       <select id="maxlen"><option value="768">Cortas</option><option value="1536">Normales</option><option value="3072">Largas (textos, código)</option></select>
     </div>
     <div class="field">
+      <span class="lbl">Lo que la IA aprendió de ti</span>
+      <label class="check"><input type="checkbox" id="learn"><span>Aprender de mis conversaciones: recuerda tu nombre, tu negocio, tus gustos y cómo prefieres que te responda.</span></label>
+      <div class="mlist" id="memList"></div>
+      <div class="row"><input id="memNew" class="txt" placeholder="Enséñale algo: «Mi marca se llama…»" aria-label="Dato para que la IA lo recuerde"><button class="btn" type="button" id="memAdd">Agregar</button></div>
+      <div class="row"><button class="btn danger" type="button" id="memWipe">Olvidar todo</button></div>
+      <small>Se guarda solo en este equipo. Puedes borrar lo que quieras.</small>
+    </div>
+    <div class="field">
+      <span class="lbl">Ahorro de memoria</span>
+      <label class="check"><input type="checkbox" id="saver"><span>Al crear imágenes o videos, cambiar a un modelo de chat liviano y volver al tuyo al regresar al chat. Recomendado en portátiles y equipos con gráficos integrados.</span></label>
+    </div>
+    <div class="field">
       <span class="lbl">Modelos guardados en este equipo</span>
       <div class="mlist" id="mList"><p>Revisando…</p></div>
     </div>
@@ -343,7 +359,8 @@ const SUGS = [
 /* ---------- Estado guardado en este navegador ---------- */
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const S = {
-  set: Object.assign({ model: null, persona: "", temp: 0.7, max: 1536, think: false, mode: "chat", fmt: "9:16" }, load("ia.settings.v1", {})),
+  set: Object.assign({ model: null, persona: "", temp: 0.7, max: 1536, think: false, mode: "chat", fmt: "9:16", learn: true, saver: true }, load("ia.settings.v1", {})),
+  mem: load("ia.memory.v1", []), downshift: null,
   chats: load("ia.chats.v1", []),
   cur: null, engine: null, worker: null, wl: null, gpu: null, f16: true,
   ready: null, loading: null, busy: false, cached: {}, pending: [],
@@ -568,7 +585,8 @@ function aiHTML(m, i, live) {
       ${last ? `<button type="button" data-act="again" data-i="${i}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>${m.content ? "Otra respuesta" : "Reintentar"}</button>` : ""}
       ${m.speed ? `<small>${Math.round(m.speed)} tokens/s · ${esc(model(m.model)?.name || "")}</small>` : ""}
     </div>` : "";
-  return `${thinkHTML(m, live && m.thinking)}<div class="body">${body}</div>${m.cut ? '<p class="note">La respuesta se cortó por largo. Escribe «sigue» para que continúe, o sube el largo en Ajustes.</p>' : ""}${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${acts}`;
+  const learned = m.learned?.length ? `<p class="note learned">Aprendí: ${m.learned.map(esc).join(" · ")} · <button type="button" data-openmem>Ver lo que sé de ti</button></p>` : "";
+  return `${thinkHTML(m, live && m.thinking)}<div class="body">${body}</div>${learned}${m.cut ? '<p class="note">La respuesta se cortó por largo. Escribe «sigue» para que continúe, o sube el largo en Ajustes.</p>' : ""}${m.note ? `<p class="note">${esc(m.note)}</p>` : ""}${m.error ? `<p class="err">${esc(m.error)}</p>` : ""}${acts}`;
 }
 function msgsHTML(c) {
   return `<div class="wrap">${c.messages.map((m, i) => m.role === "user"
@@ -700,11 +718,12 @@ function friendly(e) {
   return "Algo salió mal: " + t.slice(0, 300);
 }
 async function resetEngine() {
+  await engineFree();
   try { await S.engine?.unload() } catch {}
   try { S.worker?.terminate() } catch {}
   S.engine = null; S.worker = null; S.ready = null;
 }
-async function loadModel(key) {
+async function loadModel(key, keep = false) {
   if (S.loading || S.busy) return;
   const m = model(key), id = modelId(m);
   S.loading = { key, p: 0, text: `Preparando ${m.name}…` };
@@ -728,15 +747,16 @@ async function loadModel(key) {
       S.worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
       S.engine = await wl.CreateWebWorkerMLCEngine(S.worker, id, { initProgressCallback: cb }, opts);
     } else {
+      await engineFree();
       S.ready = null;
       S.engine.setInitProgressCallback(cb);
       await S.engine.reload(id, opts);
     }
     S.ready = key; S.cached[key] = true;
-    S.set.model = key; saveSet();
+    if (!keep) { S.set.model = key; saveSet() }
     S.loading = null;
     if ($("#models").open) $("#models").close();
-    toast(`${m.name} lista para usar`);
+    if (!keep) toast(`${m.name} lista para usar`);
     $("#input").focus();
   } catch (e) {
     console.error(e);
@@ -760,18 +780,89 @@ function showError(t) {
 }
 
 /* ---------- Conversar ---------- */
-function systemPrompt() {
+/* ---------- Memoria: lo que la IA aprende del usuario ---------- */
+const saveMem = () => { try { localStorage.setItem("ia.memory.v1", JSON.stringify(S.mem)) } catch { } };
+const words = t => new Set(String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/[a-z0-9]{3,}/g) || []);
+function similar(a, b) {
+  const A = words(a), B = words(b);
+  if (!A.size || !B.size) return 0;
+  let n = 0;
+  for (const w of A) if (B.has(w)) n++;
+  return n / Math.min(A.size, B.size);
+}
+function remember(texts) {
+  const added = [];
+  for (let t of texts) {
+    t = String(t || "").replace(/\s+/g, " ").trim().slice(0, 160);
+    if (t.length < 6 || S.mem.some(m => similar(m.t, t) >= 0.7)) continue;
+    S.mem.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t, at: Date.now() });
+    added.push(t);
+  }
+  if (S.mem.length > 120) S.mem = S.mem.slice(-120);
+  if (added.length) saveMem();
+  return added;
+}
+function memoryFor(text) {
+  if (S.mem.length <= 25) return S.mem.map(m => m.t);
+  const q = words(text);
+  return S.mem.map((m, i) => ({ t: m.t, s: [...words(m.t)].filter(w => q.has(w)).length * 3 + i / S.mem.length }))
+    .sort((a, b) => b.s - a.s).slice(0, 25).map(x => x.t);
+}
+// Solo se intenta aprender cuando el usuario habla de sí mismo: así no se gasta tiempo en cada mensaje.
+const SELF = /(^|[^\p{L}])(yo|soy|mi|mis|tengo|trabajo|vivo|prefiero|estudio|vendo|nuestr[oa]s?|me llamo|me gusta|me encanta|me dedico|recuerda que)(?![\p{L}])/iu;
+let learning = null;
+function learn(c, a) {
+  if (!S.set.learn || !S.engine || !S.ready || S.ready === "ligera" || learning) return;
+  const u = c.messages[c.messages.indexOf(a) - 1];
+  const text = (u?.role === "user" && u.content) || "";
+  if (text.length < 12 || !SELF.test(text)) return;
+  learning = (async () => {
+    try {
+      const known = S.mem.slice(-40).map(m => "- " + m.t).join("\n") || "(nada todavía)";
+      const r = await S.engine.chat.completions.create({
+        messages: [
+          { role: "system", content: "Extraes datos duraderos que el usuario contó sobre sí mismo, para recordarlos en futuras conversaciones: su nombre, a qué se dedica, su negocio o marca, dónde vive, sus gustos, sus metas y cómo prefiere que le respondan. Solo lo que el usuario dijo de sí mismo y seguirá siendo cierto: nada de la tarea del momento, ni preguntas, ni datos de otras personas, ni suposiciones. No repitas lo que ya se sabe. Cada dato es una frase corta en español, en tercera persona, que empieza con un verbo (Tiene…, Vende…, Prefiere…). Si no hay nada nuevo, la lista va vacía. Responde solo con el JSON." },
+          { role: "user", content: `Lo que ya se sabe:\n${known}\n\nMensaje del usuario:\n${text.slice(0, 2000)}` },
+        ],
+        temperature: 0, max_tokens: 160, extra_body: { enable_thinking: false },
+        response_format: { type: "json_object", schema: JSON.stringify({ type: "object", properties: { nuevos: { type: "array", maxItems: 3, items: { type: "string" } } }, required: ["nuevos"] }) },
+      });
+      const j = JSON.parse(split(r.choices?.[0]?.message?.content || "").content);
+      const added = remember(Array.isArray(j.nuevos) ? j.nuevos : []);
+      if (added.length && c.messages.includes(a)) {
+        a.learned = added; saveChats();
+        if (c.id === S.cur && !S.busy) paintLog();
+      }
+    } catch (e) { console.warn("No se pudo aprender de este mensaje", e) }
+    finally { learning = null }
+  })();
+}
+// Antes de usar el modelo para otra cosa, se corta el aprendizaje que esté en curso.
+async function engineFree() {
+  if (!learning) return;
+  try { S.engine?.interruptGenerate() } catch { }
+  await learning.catch(() => { });
+}
+function paintMem() {
+  $("#memList").innerHTML = S.mem.length
+    ? [...S.mem].reverse().map(m => `<div><span>${esc(m.t)}</span><button class="btn danger" type="button" data-forget="${esc(m.id)}">Borrar</button></div>`).join("")
+    : "<p>Todavía no ha aprendido nada. Cuéntale de ti en una conversación o escríbelo aquí abajo.</p>";
+}
+
+function systemPrompt(q = "") {
   const hoy = new Date().toLocaleDateString("es", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   let s = `Eres Milisav IA, un asistente muy capaz que funciona por completo en el dispositivo del usuario, sin conexión a internet. Hoy es ${hoy}.
 Responde siempre en el idioma en que te escriben (por defecto, español). Sé claro, directo y útil: ve al grano, organiza con títulos cortos, listas o tablas cuando ayuden y pon el código en bloques con su lenguaje.
 Si no sabes algo o no estás seguro, dilo con franqueza en lugar de inventar. No puedes navegar por internet ni ver datos en tiempo real.`;
   if (S.set.persona.trim()) s += `\n\nInstrucciones del usuario (síguelas siempre):\n${S.set.persona.trim()}`;
+  const mem = memoryFor(q);
+  if (mem.length) s += `\n\nLo que sabes del usuario por conversaciones anteriores (úsalo cuando ayude, sin repetirlo en cada respuesta):\n${mem.map(t => "- " + t).join("\n")}`;
   return s;
 }
 const fullText = m => (m.content || "") + (m.files || []).filter(f => f.text).map(f => `\n\nArchivo «${f.name}»:\n\`\`\`\n${f.text}\n\`\`\``).join("");
 const maxTokens = () => +S.set.max + (S.set.think ? 1536 : 0);
 function buildPrompt(c, upto, shrink = 1) {
-  const sys = systemPrompt();
+  const sys = systemPrompt(c.messages[upto - 1]?.content || "");
   const budget = Math.floor((CTX - maxTokens() - sys.length / CH - 120) * shrink);
   const out = []; let used = 0, cut = false;
   for (let i = upto - 1; i >= 0; i--) {
@@ -836,6 +927,7 @@ async function generate(c) {
   Object.assign(a, { content: "", think: "", error: "", note: "", cut: false, speed: 0, model: S.ready });
   S.busy = true; S.stopped = false; c.updated = Date.now();
   paint(); toBottom();
+  await engineFree();
   let raw = "", reload = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const { messages, cut } = buildPrompt(c, c.messages.length - 1, [1, 0.6, 0.35][attempt]);
@@ -868,6 +960,7 @@ async function generate(c) {
   if (!a.content && !a.think && !a.error) { if (S.stopped) a.note = "Detuviste la respuesta."; else a.error = "La IA no respondió. Intenta de nuevo." }
   S.busy = false; c.updated = Date.now();
   saveChats(); paint(); if (atBottom()) toBottom();
+  if (!a.error && a.content && !S.stopped) learn(c, a);
   if (reload) { await resetEngine(); paint(); loadModel(reload) }
 }
 function stop() { S.stopped = true; try { S.engine?.interruptGenerate() } catch {} }
@@ -917,8 +1010,36 @@ async function loadImageEngine() {
     paint();
   }
 }
+/* ---------- Ahorro de memoria: un modelo de chat liviano mientras se crean imágenes ---------- */
+const maybeLoadImg = () => { if (S.img.cached && !S.img.ready && !S.img.loading && !S.img.failed && imgOK()) return loadImageEngine() };
+async function releaseImg() {
+  const I = S.img;
+  if (!I.ready) return;
+  try { await I.engine?.release() } catch { }
+  Object.assign(I, { ready: false, engine: null });
+}
+async function prepareMedia() {
+  if (S.set.saver && S.ready && model(S.ready).vram > 2.5 && !S.loading && !S.busy) {
+    const light = ["rapida", "ligera"].find(k => S.cached[k]);
+    S.downshift = S.ready;
+    toast(light ? `Ahorro de memoria: uso ${model(light).name} mientras creas imágenes` : "Ahorro de memoria: libero el modelo de chat mientras creas imágenes");
+    if (light) await loadModel(light, true); else { await resetEngine(); paint() }
+  }
+  await maybeLoadImg();
+}
+async function prepareChat() {
+  if (!S.set.saver || S.busy || S.loading) return;
+  const want = S.downshift;
+  S.downshift = null;
+  const key = want || (!S.ready ? S.set.model : null);
+  if (!key || !S.cached[key] || S.ready === key) return;
+  if (model(key).vram > 2.5) { await releaseImg(); paint() }
+  await loadModel(key);
+}
+
 async function enhance(text) {
   if (!S.ready || !S.engine) return text;
+  await engineFree();
   try {
     const r = await S.engine.chat.completions.create({
       messages: [
@@ -938,6 +1059,7 @@ async function writeScript(text) {
     return { title: text.slice(0, 50), scenes: shots.map((x, k) => ({ caption: (parts[k] || "").slice(0, 60), en: `${text}, ${x}, highly detailed` })) };
   };
   if (!S.ready || !S.engine) return fallback();
+  await engineFree();
   const schema = { type: "object", properties: { title: { type: "string" }, scenes: { type: "array", minItems: 4, maxItems: 6, items: { type: "object", properties: { caption: { type: "string" }, prompt: { type: "string" } }, required: ["caption", "prompt"] } } }, required: ["title", "scenes"] };
   try {
     const r = await S.engine.chat.completions.create({
@@ -1055,6 +1177,7 @@ async function paintModelList() {
 }
 function openSettings() {
   $("#persona").value = S.set.persona; $("#temp").value = S.set.temp; $("#maxlen").value = S.set.max;
+  $("#learn").checked = S.set.learn; $("#saver").checked = S.set.saver; paintMem();
   $("#settings").showModal(); paintModelList();
 }
 
@@ -1082,6 +1205,19 @@ for (const d of document.querySelectorAll("dialog")) {
   d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-close]")) d.close() });
 }
 $("#persona").addEventListener("change", e => { S.set.persona = e.target.value; saveSet() });
+$("#learn").addEventListener("change", e => { S.set.learn = e.target.checked; saveSet() });
+$("#saver").addEventListener("change", e => { S.set.saver = e.target.checked; saveSet() });
+$("#memAdd").addEventListener("click", () => {
+  const v = $("#memNew").value.trim(); if (!v) return;
+  const added = remember([v]); $("#memNew").value = ""; paintMem();
+  toast(added.length ? "Lo recordaré" : "Eso ya lo sabía");
+});
+$("#memNew").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#memAdd").click() } });
+$("#memWipe").addEventListener("click", e => {
+  const b = e.currentTarget;
+  if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Toca otra vez para confirmar"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Olvidar todo" }, 4000); return }
+  S.mem = []; saveMem(); paintMem(); b.dataset.sure = ""; b.textContent = "Olvidar todo"; toast("Listo: olvidé todo lo que sabía de ti");
+});
 $("#temp").addEventListener("input", e => { S.set.temp = +e.target.value; saveSet() });
 $("#maxlen").addEventListener("change", e => { S.set.max = +e.target.value; saveSet() });
 $("#export").addEventListener("click", () => {
@@ -1104,13 +1240,18 @@ $("#wipe").addEventListener("click", e => {
 const mediaIds = c => c.messages.flatMap(m => [...(m.shots || []), ...(m.scenes || [])].map(x => x.id)).filter(Boolean);
 document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.dataset.load) return loadModel(t.dataset.load);
+  if (t.dataset.load) { S.downshift = null; return loadModel(t.dataset.load) }
   if (t.dataset.loadimg !== undefined) return loadImageEngine();
   if (t.dataset.mode) {
-    S.mode = S.set.mode = t.dataset.mode; saveSet(); paint();
-    if (S.mode !== "chat" && S.img.cached && !S.img.ready && !S.img.failed && imgOK()) loadImageEngine();
-    input.focus(); return;
+    const prev = S.mode;
+    S.mode = S.set.mode = t.dataset.mode; saveSet(); paint(); input.focus();
+    if (S.mode !== "chat" && prev === "chat") prepareMedia();
+    else if (S.mode === "chat" && prev !== "chat") prepareChat();
+    else if (S.mode !== "chat") maybeLoadImg();
+    return;
   }
+  if (t.dataset.forget) { S.mem = S.mem.filter(m => m.id !== t.dataset.forget); saveMem(); paintMem(); return }
+  if (t.dataset.openmem !== undefined) { openSettings(); requestAnimationFrame(() => $("#memList").scrollIntoView({ block: "center" })); return }
   if (t.dataset.msug) {
     const x = (S.mode === "video" ? VID_SUGS : IMG_SUGS)[+t.dataset.msug]; input.value = x[2]; grow(); input.focus();
     if (S.img.ready) send();
@@ -1218,13 +1359,12 @@ paint();
   let imgCrash = false;
   try { imgCrash = !!localStorage.getItem("ia.imgloading"); localStorage.removeItem("ia.imgloading") } catch { }
   if (imgCrash) S.img.failed = true;
-  mediaLib().then(M => M.engineCached()).then(v => {
+  const imgCached = mediaLib().then(M => M.engineCached()).catch(() => false);
+  imgCached.then(v => {
     S.img.cached = v; paint();
     if (imgCrash) showError("La última vez, el motor de imágenes no terminó de prepararse: puede que a la tarjeta gráfica de este equipo no le alcance la memoria. Puedes intentarlo otra vez con el botón del motor.");
-    else if (v && S.mode !== "chat" && imgOK()) loadImageEngine();
-  }).catch(e => console.error(e));
-  if (!S.gpu.ok) return;
-  try {
+  });
+  if (S.gpu.ok) try {
     const wl = await lib();
     for (const m of MODELS) S.cached[m.key] = await wl.hasModelInCache(modelId(m)).catch(() => false);
     paint();
@@ -1232,8 +1372,13 @@ paint();
     // (el navegador pudo cerrar la pestaña por falta de memoria): así no se repite el problema.
     let crashed = null; try { crashed = localStorage.getItem("ia.loading"); localStorage.removeItem("ia.loading") } catch {}
     if (crashed && model(crashed)) showError(`La última vez, el modelo ${model(crashed).name} no terminó de cargar; puede que a este equipo le falte memoria. Prueba con uno más pequeño.`);
-    else if (S.set.model && S.cached[S.set.model]) loadModel(S.set.model);
+    else if (S.set.model && S.cached[S.set.model]) {
+      const light = ["rapida", "ligera"].find(k => S.cached[k]);
+      if (S.mode !== "chat" && S.set.saver && model(S.set.model).vram > 2.5 && light) { S.downshift = S.set.model; await loadModel(light, true) }
+      else await loadModel(S.set.model);
+    }
   } catch (e) { console.error(e) }
+  if (!imgCrash && (await imgCached) && S.mode !== "chat") maybeLoadImg();
 })();
 }
 </script>
