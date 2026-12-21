@@ -903,7 +903,7 @@ async function loadImageEngine() {
   } catch (e) {
     console.error(e);
     I.engine = null;
-    const t = /allocat|memory|OOM|Out of memory/i.test(String(e?.message || e)) && !GPU_LOST.test(String(e?.message || e))
+    const t = /allocat|memory|OOM|bad_alloc/i.test(String(e?.message || e)) && !GPU_LOST.test(String(e?.message || e))
       ? "No alcanzó la memoria para el motor de imágenes. Cierra otras pestañas o apps y vuelve a intentarlo; si usas un modelo de chat grande, prueba con uno más pequeño."
       : friendly(e);
     toast(t); showError(t);
@@ -1196,7 +1196,13 @@ document.addEventListener("click", async e => {
 let installEv = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; $("#install").hidden = false });
 $("#install").addEventListener("click", async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice.catch(() => {}); installEv = null; $("#install").hidden = true });
-if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && isSecureContext) {
+  // Cuando llega una versión nueva de la app, se recarga una vez sola para usarla.
+  const had = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !reloaded && !S.busy && !S.loading && !S.img.loading) { reloaded = true; location.reload() } });
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 
 /* ---------- Arranque ---------- */
 paint();

@@ -53,6 +53,77 @@ async function fetchFile(cache, f, onBytes) {
   return out;
 }
 
+/* ---------- Separar los pesos del modelo (datos externos de ONNX) ----------
+ * Un .onnx con los pesos adentro obliga al navegador a tener dos copias en su memoria de 4 GB al crear la sesión,
+ * y la U-Net (1,7 GB) no cabe. Aquí se reescribe solo el «índice» del modelo: cada peso grande pasa a ser una
+ * referencia (desplazamiento y largo) dentro del mismo archivo descargado, que ONNX Runtime lee desde JavaScript
+ * y sube directo a la tarjeta gráfica. No se copia ni se descarga nada más. */
+function readVarint(b, p) {
+  let x = 0, k = 1, c;
+  do { c = b[p++]; x += (c & 0x7f) * k; k *= 128 } while (c & 0x80);
+  return [x, p];
+}
+function varint(n) {
+  const out = [];
+  while (n > 127) { out.push((n % 128) | 128); n = Math.floor(n / 128) }
+  out.push(n);
+  return out;
+}
+function protoFields(b, start, end) {
+  const list = [];
+  let p = start;
+  while (p < end) {
+    const t0 = p;
+    let tag; [tag, p] = readVarint(b, p);
+    const f = Math.floor(tag / 8), wt = tag & 7;
+    let vs = p;
+    if (wt === 0) [, p] = readVarint(b, p);
+    else if (wt === 1) p += 8;
+    else if (wt === 5) p += 4;
+    else if (wt === 2) { let len; [len, p] = readVarint(b, p); vs = p; p += len }
+    else throw new Error("Modelo ONNX no válido");
+    if (p > end) throw new Error("Modelo ONNX incompleto");
+    list.push({ f, wt, t0, vs, end: p });
+  }
+  return list;
+}
+function concat(parts) {
+  let n = 0;
+  for (const a of parts) n += a.length;
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const a of parts) { out.set(a, o); o += a.length }
+  return out;
+}
+export function externalize(bytes, name, minBytes = 1024) {
+  const enc = new TextEncoder();
+  const len = (f, n) => Uint8Array.from([...varint(f * 8 + 2), ...varint(n)]);
+  const str = (f, v) => { const b = enc.encode(v); return concat([len(f, b.length), b]) };
+  const entry = (k, v) => { const b = concat([str(1, k), str(2, v)]); return concat([len(13, b.length), b]) };
+  let moved = 0;
+  const top = [];
+  for (const t of protoFields(bytes, 0, bytes.length)) {
+    if (t.f !== 7 || t.wt !== 2) { top.push(bytes.subarray(t.t0, t.end)); continue }   // 7 = graph
+    const graph = [];
+    for (const g of protoFields(bytes, t.vs, t.end)) {
+      if (g.f !== 5 || g.wt !== 2) { graph.push(bytes.subarray(g.t0, g.end)); continue } // 5 = initializer
+      const tf = protoFields(bytes, g.vs, g.end);
+      const raw = tf.find(x => x.f === 9 && x.wt === 2);                                // 9 = raw_data
+      if (!raw || raw.end - raw.vs < minBytes || tf.some(x => x.f === 14)) { graph.push(bytes.subarray(g.t0, g.end)); continue }
+      const body = concat([
+        ...tf.filter(x => x !== raw).map(x => bytes.subarray(x.t0, x.end)),
+        entry("location", name), entry("offset", String(raw.vs)), entry("length", String(raw.end - raw.vs)),
+        Uint8Array.from([14 * 8, 1]),                                                    // data_location = EXTERNAL
+      ]);
+      graph.push(len(5, body.length), body);
+      moved++;
+    }
+    const gb = concat(graph);
+    top.push(len(7, gb.length), gb);
+  }
+  return { model: concat(top), moved };
+}
+
 function toBlob(r) {
   const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(r.width, r.height) : Object.assign(document.createElement("canvas"), { width: r.width, height: r.height });
   c.getContext("2d").putImageData(new ImageData(r.rgba, r.width, r.height), 0, 0);
@@ -61,7 +132,7 @@ function toBlob(r) {
 
 /**
  * Carga el motor de imágenes en la tarjeta gráfica (WebGPU con «shader-f16»).
- * useGPU: false usa el procesador, solo para pruebas: en el navegador la U-Net no cabe en esa memoria.
+ * useGPU: false usa el procesador (muy lento; se usa para probar el motor en equipos sin tarjeta gráfica).
  * onProgress({p, phase}) con phase "descarga", "cache" o "preparar".
  */
 export async function loadEngine({ useGPU = true, onProgress } = {}) {
@@ -81,8 +152,10 @@ export async function loadEngine({ useGPU = true, onProgress } = {}) {
   const base = {
     executionProviders: [useGPU ? "webgpu" : "wasm"],
     enableMemPattern: false, enableCpuMemArena: false,
-    extra: { session: { disable_prepacking: "1", use_device_allocator_for_initializers: "1", use_ort_model_bytes_directly: "1", use_ort_model_bytes_for_initializers: "1" } },
+    extra: { session: { disable_prepacking: "1", use_device_allocator_for_initializers: "1" } },
   };
+  // En el procesador, las optimizaciones convertirían los pesos de 16 a 32 bits (el doble de memoria) y no cabrían.
+  if (!useGPU) base.graphOptimizationLevel = "disabled";
   const dims = {
     text_encoder: { batch_size: 1, sequence_length: 77 },
     unet: { batch_size: 1, num_channels: 4, height: 64, width: 64, steps: 1, sequence_length: 77 },
@@ -93,7 +166,9 @@ export async function loadEngine({ useGPU = true, onProgress } = {}) {
     for (const f of FILES.slice(2)) {
       let bytes = await fetchFile(cache, f, tick);
       onProgress?.({ p: done / TOTAL, phase: "preparar" });
-      s[f.key] = await ort.InferenceSession.create(bytes, { ...base, freeDimensionOverrides: dims[f.key] });
+      const name = f.key + ".weights";
+      const { model } = externalize(bytes, name);
+      s[f.key] = await ort.InferenceSession.create(model, { ...base, freeDimensionOverrides: dims[f.key], externalData: [{ path: name, data: bytes }] });
       bytes = null;
     }
   } catch (e) {
