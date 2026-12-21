@@ -691,6 +691,7 @@ function friendly(e) {
   const t = String(e?.message || e);
   if (GPU_LOST.test(t)) return "La tarjeta gráfica se detuvo, casi siempre porque le faltó memoria. Cierra otras pestañas o elige un modelo más pequeño.";
   if (t === "STOP") return "Lo detuviste.";
+  if (/compatible GPU|WebGPU is not supported|requestAdapter/i.test(t)) return "El navegador dejó de dar acceso a la tarjeta gráfica. Suele pasar después de que se queda sin memoria. Cierra el navegador por completo (todas sus ventanas, también la app instalada) y vuelve a abrirlo; si sigue igual, reinicia el computador.";
   if (t === "ESPACIO") return "No hay espacio suficiente en este equipo para descargar ese modelo. Libera espacio o elige uno más pequeño.";
   if (/quota|QuotaExceeded/i.test(t)) return "El navegador no dejó guardar el modelo por falta de espacio. Libera espacio o elige uno más pequeño.";
   if (/device.*lost|out of memory|OOM|allocat|exceeds|maxBufferSize|maxStorageBufferBindingSize/i.test(t)) return "A la tarjeta gráfica no le alcanzó la memoria. Cierra otras pestañas o elige un modelo más pequeño (Rápida o Ligera).";
@@ -877,6 +878,7 @@ async function loadImageEngine() {
   const I = S.img;
   if (I.ready || I.loading) return;
   if (S.gpu && !imgOK()) { toast("Este equipo no es compatible con el motor de imágenes: necesita Chrome o Edge con una tarjeta gráfica moderna."); return }
+  I.failed = false;
   I.loading = { p: 0, text: "Preparando el motor de imágenes…" };
   paint();
   try {
@@ -890,6 +892,8 @@ async function loadImageEngine() {
       useGPU: true,
       onProgress: ({ p, phase }) => {
         if (!I.loading) return;
+        // Si el navegador se cierra mientras el motor entra a la tarjeta gráfica, no se volverá a cargar solo.
+        if (phase === "preparar") try { localStorage.setItem("ia.imgloading", "1") } catch { }
         I.loading.p = p;
         I.loading.text = phase === "descarga" ? `Descargando el motor de imágenes: ${gb(p * ENGINE_GB)} de ${gb(ENGINE_GB)} (${Math.floor(p * 100)} %)`
           : phase === "cache" ? `Cargando el motor de imágenes (${Math.floor(p * 100)} %)` : "Preparando la tarjeta gráfica para dibujar…";
@@ -902,13 +906,14 @@ async function loadImageEngine() {
     $("#input").focus();
   } catch (e) {
     console.error(e);
-    I.engine = null;
+    I.engine = null; I.failed = true;
     const t = /allocat|memory|OOM|bad_alloc/i.test(String(e?.message || e)) && !GPU_LOST.test(String(e?.message || e))
       ? "No alcanzó la memoria para el motor de imágenes. Cierra otras pestañas o apps y vuelve a intentarlo; si usas un modelo de chat grande, prueba con uno más pequeño."
       : friendly(e);
     toast(t); showError(t);
   } finally {
     I.loading = null;
+    try { localStorage.removeItem("ia.imgloading") } catch { }
     paint();
   }
 }
@@ -1103,7 +1108,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.loadimg !== undefined) return loadImageEngine();
   if (t.dataset.mode) {
     S.mode = S.set.mode = t.dataset.mode; saveSet(); paint();
-    if (S.mode !== "chat" && S.img.cached && !S.img.ready && imgOK()) loadImageEngine();
+    if (S.mode !== "chat" && S.img.cached && !S.img.ready && !S.img.failed && imgOK()) loadImageEngine();
     input.focus(); return;
   }
   if (t.dataset.msug) {
@@ -1210,9 +1215,13 @@ paint();
   S.gpu = await detect();
   S.f16 = !!S.gpu.f16;
   paint();
+  let imgCrash = false;
+  try { imgCrash = !!localStorage.getItem("ia.imgloading"); localStorage.removeItem("ia.imgloading") } catch { }
+  if (imgCrash) S.img.failed = true;
   mediaLib().then(M => M.engineCached()).then(v => {
     S.img.cached = v; paint();
-    if (v && S.mode !== "chat" && imgOK()) loadImageEngine();
+    if (imgCrash) showError("La última vez, el motor de imágenes no terminó de prepararse: puede que a la tarjeta gráfica de este equipo no le alcance la memoria. Puedes intentarlo otra vez con el botón del motor.");
+    else if (v && S.mode !== "chat" && imgOK()) loadImageEngine();
   }).catch(e => console.error(e));
   if (!S.gpu.ok) return;
   try {
