@@ -6,7 +6,7 @@ struct Esq {                                                      // forma exact
   static Esq uno(vector<Txt> o) { Esq e; e.t = Uno; e.op = std::move(o); return e; } static Esq texto(int max) { Esq e; e.ma = max; return e; } static Esq num(double a, double b, int dec) { Esq e; e.t = Num; e.a = a; e.b = b; e.dec = dec; return e; }
   static Esq obj(vector<std::pair<Txt, Esq>> c) { Esq e; e.t = Obj; e.campos = std::move(c); return e; } static Esq lista(Esq item, int mi, int ma) { Esq e; e.t = Lista; e.campos.push_back({"", std::move(item)}); e.mi = mi; e.ma = ma; return e; }
 };
-struct Turno { char de; Txt t; };                                 // 's' instrucciones, 'u' persona, 'a' IA
+struct Turno { char de; Txt t; vector<int> ids = {}; };                                 // 's' instrucciones, 'u' persona, 'a' IA
 struct Pregunta { vector<Turno> turnos; Esq forma; vector<Txt> falta; };
 Pregunta preguntaJuego(const Txt& pedido, const Guion& g, const vector<Txt>& sabe); Guion unirJuego(const Guion& g, const Json& r, const vector<Txt>& falta);
 Pregunta preguntaCambio(const Txt& pedido, const Guion& g); bool aplicarCambios(Guion& g, const Json& lista, vector<Txt>& hechos);

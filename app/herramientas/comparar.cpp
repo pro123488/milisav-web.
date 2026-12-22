@@ -1,0 +1,13 @@
+// Comprueba que la tarjeta gráfica piensa lo mismo que el procesador.  comparar cerebro [palabras]
+#include "../src/cerebro.h"
+#include <cmath>
+#include <cstdio>
+#include <numeric>
+int main(int ac, char** av) {
+  Txt er; Cerebro a, b; int n = ac > 2 ? atoi(av[2]) : 40; if (!a.abrir(av[1], 0, false, er) || !b.abrir(av[1], 0, true, er)) { puts(er.c_str()); return 1; } printf("%s\n%s\n", a.aparato.c_str(), b.aparato.c_str());
+  auto v = a.letras.partir("La ciudad de Medellín está en un valle rodeado de montañas. Muchas personas llegan cada año para conocer sus parques, sus museos y su gente amable, que siempre recibe a los visitantes con una sonrisa. Por la mañana el metro se llena de estudiantes y trabajadores, y por la tarde las calles huelen a café recién hecho y a pan caliente."); while ((int)v.size() < n + 8) v.insert(v.end(), v.begin(), v.end());
+  vector<float> x(a.c.comunes), y(a.c.comunes); int mal = 0; auto mira = [&](const char* q) { auto kl = [&] { double sa = 0, sb = 0, k = 0; float ma = *std::max_element(x.begin(), x.end()), mb = *std::max_element(y.begin(), y.end()); for (size_t i = 0; i < x.size(); i++) sa += std::exp(x[i] - ma), sb += std::exp(y[i] - mb); for (size_t i = 0; i < x.size(); i++) { double p = std::exp(x[i] - ma) / sa; if (p > 1e-9) k += p * std::log(p / (std::exp(y[i] - mb) / sb)); } return k; }; int ia = (int)(std::max_element(x.begin(), x.end()) - x.begin()), ib = (int)(std::max_element(y.begin(), y.end()) - y.begin()); double k = kl(); printf("%-22s «%s» «%s»  diferencia %.5f\n", q, Txt(a.letras.trozo(ia)).c_str(), Txt(b.letras.trozo(ib)).c_str(), k); mal += !(k < 0.05); };
+  double t = ahora(); a.avanzar(v.data(), n, x.data()); double ta = ahora() - t; t = ahora(); b.avanzar(v.data(), n, y.data()); double tb = ahora() - t; mira("lectura"); printf("leer: procesador %.1f/s, tarjeta %.1f/s\n", n / ta, n / tb);
+  auto ma = a.marcar(), mb = b.marcar(); ta = tb = 0; for (int i = 0; i < 4; i++) { t = ahora(); a.avanzar(&v[n + i], 1, x.data()); ta += ahora() - t; t = ahora(); b.avanzar(&v[n + i], 1, y.data()); tb += ahora() - t; mira("una palabra"); } printf("escribir: procesador %.1f/s, tarjeta %.1f/s\n", 4 / ta, 4 / tb);
+  auto y1 = y; a.reiniciar(); b.reiniciar(); a.avanzar(v.data() + 3, 6, x.data()); b.avanzar(v.data() + 3, 6, y.data()); mira("empezar de cero"); a.volver(ma); b.volver(mb); a.avanzar(&v[n], 4, x.data()); b.avanzar(&v[n], 4, y.data()); mira("volver a la foto"); double dif = 0; for (size_t i = 0; i < y.size(); i++) dif = std::max(dif, (double)std::fabs(y[i] - y1[i])); printf("foto: %.4f\n%s\n", dif, mal ? "HAY DIFERENCIAS" : "TODO IGUAL"); return mal;
+}

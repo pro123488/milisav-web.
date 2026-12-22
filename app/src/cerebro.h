@@ -27,7 +27,7 @@ struct ConfigC { int capas, dim, ffn, cab, cabKV, dimCab, linK, linV, vocab, com
 struct Capa { bool aten; Tensor n1, n2, qkv, z, sal, a, b, conv, alog, dt, norma, q, k, v, o, nq, nk, puerta, sube, baja; vector<float> fn1, fn2, fnorma, fnq, fnk, falog, fdt, fconv, fa, fb; };
 
 struct Acelerador;                                               // la tarjeta gráfica (tarjeta.cpp)
-struct Marca { int pos = 0; vector<float> mem; };                // foto de la memoria, para no releer lo ya leído
+struct Marca { int pos = 0; vector<float> mem; vector<vector<uint16_t>> K, V; std::shared_ptr<void> enTarjeta; };                // foto de la memoria, para no releer lo ya leído
 
 struct Cerebro {
   ~Cerebro();
@@ -35,17 +35,17 @@ struct Cerebro {
   void reiniciar();
   // Lee n palabras. Si sale no es nulo, deja ahí la puntuación de cada palabra posible después de la última.
   void avanzar(const int* ids, int n, float* sale, bool todo = false);
-  Marca marcar(); void volver(const Marca& m);
+  Marca marcar(); void volver(Marca& m);
   int limite = 8192; int posicion = 0;
   ConfigC c; Letras letras; std::unique_ptr<Hilos> hilos; const Cuentas* k = nullptr; vector<Capa> capas; Tensor tabla; vector<float> normaF;
   std::unordered_map<Txt, Tensor> tensores; Mapa mapa; Txt aparato;
   std::function<void(const Txt&, const float*, int, int)> espia;  // para medir qué pesos importan más
   std::function<void(int, const float*)> cadaPalabra;              // puntuación de todas las posiciones (para el examen)
   Acelerador* ac = nullptr;
+  void fila(int id, float* x) const;
  private:
   void bloque(const int* ids, int n, float* sale, bool todo);
   void por(const Tensor& w, const float* x, int n, float* y, const char* nombre = nullptr, int capa = 0, int filas = 0);
   void lineal(int i, Capa& L, const float* x, int n, float* y); void atencion(int i, Capa& L, const float* x, int n, float* y);
-  void fila(int id, float* x) const;
   vector<float> mem, X, H, Y, t1, t2, t3, t4, es, su; vector<int8_t> en; vector<vector<uint16_t>> K, V; vector<size_t> desde; vector<float> cosS;
 };

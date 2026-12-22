@@ -9,7 +9,7 @@ static uint32_t u32(const uint8_t*& p) { uint32_t v; memcpy(&v, p, 4); p += 4; r
 /* ==================== Letras ==================== */
 bool Letras::cargar(const uint8_t* p, size_t n) {
   if (n < 24 || memcmp(p, "LETRAS1", 8)) return false;
-  p += 8; total = u32(p); comunes = u32(p); int nu = u32(p); pos.assign(1, 0); bytes.clear();
+  uniones.clear(); componer.clear(); p += 8; total = u32(p); comunes = u32(p); int nu = u32(p); pos.assign(1, 0); bytes.clear();
   for (int i = 0; i < total; i++) { int l = p[0] | (p[1] >> 1) << 8; p += 2; bytes.append((const char*)p, l); p += l; pos.push_back((uint32_t)bytes.size()); }
   original.resize(total); memcpy(original.data(), p, 4 * total); p += 4 * total;
   for (int& b : byteA) b = -1; for (int i = 26; i < comunes; i++) if (trozo(i).size() == 1) byteA[(uint8_t)trozo(i)[0]] = i;
@@ -61,6 +61,7 @@ vector<int> Letras::partir(std::string_view t, bool esp) const {
 /* ==================== Abrir ==================== */
 Cerebro::~Cerebro() { delete ac; }
 bool Cerebro::abrir(const Txt& ruta, int nh, bool tarjeta, Txt& error, const char* forzar) {
+  delete ac; ac = nullptr; c = {}; capas.clear(); desde.clear(); tensores.clear(); K.clear(); V.clear(); posicion = 0;
   if (!mapa.abrir(ruta) || mapa.n < 64 || memcmp(mapa.p, "MILISAV1", 8)) { error = "No encuentro el cerebro o el archivo está dañado."; return false; }
   uint32_t nj; memcpy(&nj, mapa.p + 8, 4); bool bien; Json j = Json::leer({(const char*)mapa.p + 12, nj}, &bien); if (!bien) { error = "El archivo del cerebro está dañado."; return false; }
   const Json& f = j["config"]; auto I = [&](const char* q) { return (int)f[q].num(); };
@@ -85,8 +86,8 @@ bool Cerebro::abrir(const Txt& ruta, int nh, bool tarjeta, Txt& error, const cha
   return true;
 }
 void Cerebro::reiniciar() { posicion = 0; if (ac) return ac->reiniciar(); std::fill(mem.begin(), mem.end(), 0.f); for (auto& v : K) v.clear(); for (auto& v : V) v.clear(); }
-Marca Cerebro::marcar() { Marca m; m.pos = posicion; if (ac) ac->guardar(m.mem); else m.mem = mem; return m; }
-void Cerebro::volver(const Marca& m) { posicion = m.pos; if (ac) return ac->cargar(m.mem); mem = m.mem; }
+Marca Cerebro::marcar() { Marca m; m.pos = posicion; if (ac) { m.enTarjeta = ac->guardar(posicion); return m; } m.mem = mem; const size_t n = (size_t)posicion * c.cabKV * c.dimCab; m.K.resize(c.capas); m.V.resize(c.capas); for (int i = 0; i < c.capas; i++) if (K[i].size() >= n) m.K[i].assign(K[i].begin(), K[i].begin() + n), m.V[i].assign(V[i].begin(), V[i].begin() + n); return m; }
+void Cerebro::volver(Marca& m) { posicion = m.pos; if (ac) return ac->cargar(m.enTarjeta); mem = m.mem; for (int i = 0; i < c.capas; i++) if (!m.K[i].empty()) { if (K[i].size() < m.K[i].size()) K[i].resize(m.K[i].size()), V[i].resize(m.V[i].size()); std::copy(m.K[i].begin(), m.K[i].end(), K[i].begin()); std::copy(m.V[i].begin(), m.V[i].end(), V[i].begin()); } }
 
 /* ==================== Pensar ==================== */
 void Cerebro::fila(int id, float* x) const {

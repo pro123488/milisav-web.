@@ -5,6 +5,7 @@ static const std::pair<const char*, const char*> PISTAS_TIPO[] = {
   {"arena", R"(\b(oleadas?|arena|batalla|guerra|pelea|pelear|luchar?|sobrevivi|supervivencia|zombis?|shooter|dispar|matar?))"},
   {"corredor", R"(\b(corredor|runner|infinit|esquiv|sin parar|carril|escap|huir|huye|fuga))"},
   {"plataformas", R"(\b(plataformas?|salt|parkour|obby|escalar|trepar|niveles))"},
+  {"corredor", R"(\b(correr|corra|corre)\b)"},
   {"explorar", R"(\b(aventura|explor|recog|recolect|juntar?|busca|tesoros?|mundo abierto|encontrar|laberinto))"}};
 static const std::pair<const char*, const char*> PISTAS_MUNDO[] = {
   {"nieve", R"(\b(nieve|hielo|invierno|navidad|artic|polo|congelad))"},

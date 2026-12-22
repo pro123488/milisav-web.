@@ -1,0 +1,29 @@
+// Recursos de Windows: icono, permisos y ficha del programa.
+#pragma code_page(65001)
+1 ICON "milisav.ico"
+1 24 "milisav.manifest"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "0c0a04b0"
+    BEGIN
+      VALUE "FileDescription", "Milisav IA"
+      VALUE "ProductName", "Milisav IA"
+      VALUE "CompanyName", "Milisav"
+      VALUE "FileVersion", "1.0"
+      VALUE "ProductVersion", "1.0"
+      VALUE "InternalName", "Milisav IA"
+      VALUE "OriginalFilename", "Milisav IA.exe"
+      VALUE "LegalCopyright", "Milisav IA. Pesos del cerebro: Qwen3.5, licencia Apache 2.0."
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0c0a, 1200
+  END
+END
