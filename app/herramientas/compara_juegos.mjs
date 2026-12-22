@@ -1,0 +1,2 @@
+import { readFileSync } from "node:fs"; import * as J from "../../ia/juegos.js";
+for (const l of readFileSync(process.argv[2], "utf8").split("\n")) { if (!l) continue; const g = J.limpiarJuego(JSON.parse(l)), S = new J.Sim(g); let k = 0, h = 0; while (k < 240 * 60 && S.estado === "jugando") { S.paso(S.bot()); S.ev.length = 0; k++; h += S.p.x + S.p.z * 3 } console.log([g.tipo, g.titulo, ({ jugando: 0, gano: 1, perdio: 2 })[S.estado], k, S.vidas, S.puntos, S.enem.length, h.toFixed(1)].join("|")) }

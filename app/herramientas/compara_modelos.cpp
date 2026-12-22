@@ -1,0 +1,6 @@
+// Imprime medidas de cada diseño y cómo se entienden varias frases, para compararlo con la página (compara.mjs).
+#include "../src/modelos.h"
+int main(int n, char** a) {
+  for (auto& k : lista("disenos")) { auto m = modelo(k); auto f = compilar(m); double s = 0; for (auto& [g, v] : f->grupos) for (size_t i = 0; i < v.size(); i++) s += std::fabs(v[i]) * (1 + i % 10); printf("%s %d %.3f %.3f %.3f %.3f %.0f %zu\n", k.c_str(), f->tri, f->min.y, f->max.x, f->max.y, f->max.z, s, aSTL(m).size()); }
+  Txt t; leerArchivo(a[1], t); Modelo ant; for (size_t i = 0; i < t.size();) { size_t e = t.find('\n', i); if (e == Txt::npos) e = t.size(); Txt l = t.substr(i, e - i); i = e + 1; if (l.empty()) continue; if (l[0] == '+') { vector<Txt> h; Modelo m = ant; bool ok = editarModelo(m, l.substr(1), h); Txt q; for (auto& x : h) q += x + "; "; printf("%s => %d %s %s\n", l.c_str(), ok, q.c_str(), ok ? m.nombre.c_str() : ""); if (ok) ant = m; } else { auto p = planModelo(l); ant = p.m; auto f = compilar(p.m); printf("%s => %s | %s | %s %s %s | %zu acc | %d\n", l.c_str(), p.m.nombre.c_str(), p.m.base.c_str(), p.m.col[0].c_str(), p.m.col[1].c_str(), p.m.col[2].c_str(), p.m.accesorios.size(), f->tri); } }
+}
