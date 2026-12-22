@@ -11,7 +11,7 @@ static const vector<Txt>& TODOS() { static const vector<Txt> v = [] { vector<Txt
 static int lim(const Json& v, int a, int b, int d) { double x = v.esNum() ? v.num() : v.esTxt() && !v.txt().empty() ? atof(v.txt().c_str()) : NAN; return std::isfinite(x) ? (int)std::max((double)a, std::min((double)b, std::floor(x + 0.5))) : d; }
 static Txt color(const Json& v, const Txt& d) { Txt k = recortar(llano(v.txt())); return en(lista("colores"), k) ? k : d; }
 static Txt deLista(const Json& v, const vector<Txt>& l, const Txt& d) { return en(l, v.txt()) ? v.txt() : d; }
-static Txt corto(const Txt& s, size_t n) { auto u = aLetras(recortar(regla("\\s+").cambia(s, " "))); return u.size() > n ? deLetras(u, 0, n) : deLetras(u); }
+static Txt corto(const Txt& s, size_t n) { auto u = aLetras(recortar(regla("\\s+").cambia(s, " "))); if (u.size() <= n) return deLetras(u); size_t k = n; while (k > n / 2 && u[k] != ' ') k--; if (k <= n / 2) k = n; return recortar(deLetras(u, 0, (int)k)); }
 
 /* ==================== 1. El guion ==================== */
 static const std::map<Txt, Txt> NOMBRE = {{"arana", "araña"}, {"murcielago", "murciélago"}, {"pajaro", "pájaro"}, {"dragon", "dragón"}, {"camion", "camión"}, {"avion", "avión"}, {"leon", "león"}, {"corazon", "corazón"}, {"pocion", "poción"}, {"dron", "platillo"}}, PLURAL = {{"pez", "peces"}, {"rey", "reyes"}, {"llave", "llaves"}, {"dragon", "dragones"}, {"camion", "camiones"}, {"avion", "aviones"}, {"leon", "leones"}, {"corazon", "corazones"}, {"pocion", "pociones"}, {"dron", "platillos"}, {"robot", "robots"}, {"cristal", "cristales"}, {"flor", "flores"}};
@@ -22,7 +22,7 @@ static Txt del(const Txt& m) { return m.rfind("el ", 0) == 0 ? "del " + m.substr
 static Txt tituloPara(const Guion& s) {
   Txt h = nombreHeroe(s), m = nombreMundo(s.mundo), d = del(m), T[3]; Azar r(s.semilla * 7 + 3);
   switch (s.tipo) { case EXPLORAR: T[0] = h + " y el secreto " + d; T[1] = "La búsqueda " + d; T[2] = h + ": " + mayus1(plural(s.premio)) + (masc(s.premio) ? " perdidos" : " perdidas"); break; case PLATAFORMAS: T[0] = h + " salta en " + m; T[1] = "Saltos " + d; T[2] = "La cima " + d; break; case CORREDOR: T[0] = h + " sin freno"; T[1] = "Fuga " + d; T[2] = "Corre, " + h; break; case ARENA: T[0] = h + " contra todos"; T[1] = "Noche de " + plural(s.enemigo); T[2] = "Última defensa " + d; break; case NAVE: T[0] = "Alas " + d; T[1] = h + ": cielo en llamas"; T[2] = "Escuadrón " + d; break; default: T[0] = "Gran Premio " + d; T[1] = "Pista " + d; T[2] = "Turbo en " + m; }
-  return corto(T[(int)(r() * 3)], 40);
+  return corto(T[(int)(r() * 3)], 56);
 }
 static Txt historiaPara(const Guion& s) {
   Txt m = nombreMundo(s.mundo), e = plural(s.enemigo), p = plural(s.premio), los = en({"arana", "bomba", "nave", "tortuga", "vaca", "moto"}, s.enemigo) ? "las" : "los"; bool ma = masc(s.premio);
@@ -39,7 +39,7 @@ Txt controles(const Guion& s) {
 }
 Guion limpiarJuego(const Json& j) {
   Guion s; const Json &h = j["heroe"], &e = j["enemigo"], &p = j["premio"]; s.tipo = std::max(0, tipoDe(j["tipo"].txt())); const Json& W = datos()["mundos"]; s.mundo = W[j["mundo"].txt()].esObj() ? j["mundo"].txt() : s.tipo == NAVE ? "espacio" : "bosque"; const Json& M = W[s.mundo];
-  Txt hd = s.tipo == CARRERA ? "deportivo" : s.tipo == NAVE ? (s.mundo == "espacio" ? "nave" : "avion") : M["heroe"].txt(), ed = s.tipo == CARRERA ? "deportivo" : s.tipo == NAVE ? "dron" : M["enemigo"].txt(); s.titulo = corto(regla("[\"«»]").cambia(j["titulo"].txt(), ""), 40); s.historia = corto(j["historia"].txt(), 180);
+  Txt hd = s.tipo == CARRERA ? "deportivo" : s.tipo == NAVE ? (s.mundo == "espacio" ? "nave" : "avion") : M["heroe"].txt(), ed = s.tipo == CARRERA ? "deportivo" : s.tipo == NAVE ? "dron" : M["enemigo"].txt(); s.titulo = corto(regla("[\"«»]").cambia(j["titulo"].txt(), ""), 56); s.historia = corto(j["historia"].txt(), 180);
   s.heroe = deLista(h["modelo"], TODOS(), hd); s.enemigo = deLista(e["modelo"], TODOS(), ed); s.colorH = color(h["color"], colorBase(s.heroe, 0)); s.colorE = color(e["color"], colorBase(s.enemigo, 0)); s.conducta = de(CONDUCTAS, e["conducta"].txt()).empty() ? "patrulla" : e["conducta"].txt(); s.premio = deLista(p["modelo"], lista("objetos"), M["premio"].txt()); s.colorP = color(p["color"], colorBase(s.premio, 0));
   s.enemigos = lim(j["enemigos"], 0, 16, 6); s.premios = lim(j["premios"], 3, 30, 12); s.jefe = j["jefe"].si() && j["jefe"].txt() != "false"; s.poder = de(PODERES, j["poder"].txt()).empty() ? "ninguno" : j["poder"].txt(); s.velocidad = lim(j["velocidad"], 1, 5, 3); s.salto = lim(j["salto"], 1, 5, 3); s.vidas = lim(j["vidas"], 1, 9, 3); s.dificultad = lim(j["dificultad"], 1, 5, 2); s.semilla = lim(j["semilla"], 1, 999999, 1);
   if (s.heroe == s.enemigo && s.colorH == s.colorE) s.colorE = s.colorH == "negro" ? "rojo" : "negro"; if (h["propio"].esObj()) s.propio = limpiarModelo(h["propio"]); if (!s.enemigos && (s.tipo == ARENA || s.tipo == NAVE)) s.enemigos = 4; if (s.titulo.empty()) s.titulo = tituloPara(s); if (s.historia.empty()) s.historia = historiaPara(s); return s;
